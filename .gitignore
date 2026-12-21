@@ -8,3 +8,4 @@ data/dimacs/*.gr
 results/run_log*.txt
 READ_ME_FIRST.md
 DEFENSE_PREP.md
+.ux-profile.md

@@ -18,6 +18,10 @@
     el.addEventListener('pointerenter', function (ev) { tipEl.textContent = text; tipEl.style.left = ev.clientX + 'px'; tipEl.style.top = ev.clientY + 'px'; tipEl.classList.add('on'); });
     el.addEventListener('pointermove', function (ev) { tipEl.style.left = ev.clientX + 'px'; tipEl.style.top = ev.clientY + 'px'; });
     el.addEventListener('pointerleave', function () { tipEl.classList.remove('on'); });
+    // the same value for keyboard and screen-reader users
+    el.setAttribute('tabindex', '0'); el.setAttribute('role', 'img'); el.setAttribute('aria-label', text);
+    el.addEventListener('focus', function () { var r = el.getBoundingClientRect(); tipEl.textContent = text; tipEl.style.left = (r.left + r.width / 2) + 'px'; tipEl.style.top = r.top + 'px'; tipEl.classList.add('on'); });
+    el.addEventListener('blur', function () { tipEl.classList.remove('on'); });
   }
 
   // ------------------------------------------------------------------ numbers taken from the thesis results
@@ -92,6 +96,9 @@
     var bTo = $('#hero-mode-to'), bFrom = $('#hero-mode-from');
     bTo.addEventListener('click', function () { mode = 'to'; press(bTo, bFrom); });
     bFrom.addEventListener('click', function () { mode = 'from'; press(bFrom, bTo); });
+    var sel = $('#hero-dest');
+    sel.innerHTML = '<option value="">Route to…</option>' + places.slice(1).map(function (p) { return '<option value="' + p.node + '">' + p.name + '</option>'; }).join('');
+    sel.addEventListener('change', function () { if (sel.value === '') return; touched = true; clearTimeout(tour); if (shown < tr.order.length) { cancelAnimationFrame(raf); view.paintTrace(tr, shown, tr.order.length); shown = tr.order.length; } var p = places.filter(function (q) { return String(q.node) === sel.value; })[0]; setDest(p.node, p.name); });
     compute(); spread(4.6, startTour);
   }
 
@@ -236,14 +243,14 @@
     var algos = [['dijkstra_binary', 'Binary heap'], ['dijkstra_lazy', 'Lazy binary heap'], ['dijkstra_8ary', '8-ary heap'], ['dijkstra_pairing', 'Pairing heap'], ['dijkstra_radix', 'Radix heap'],
       ['dial', 'Dial buckets'], ['spfa_slf', 'SPFA + SLF'], ['bellman_ford', 'Bellman-Ford']];
     var tabs = $('#sssp-tabs'), box = $('#sssp-bars'), MAX = 3.2;
-    box.innerHTML = algos.map(function (a) { return '<div class="bars__row"><span>' + a[1] + '</span><span class="bars__track"><i style="width:0"></i></span><span class="num"></span></div>'; }).join('');
+    box.innerHTML = algos.map(function (a) { return '<div class="bars__row"><span>' + a[1] + '</span><span class="bars__track"><i></i></span><span class="num"></span></div>'; }).join('');
     var rows = $$('.bars__row', box);
     function show(key) {
       var d = R.sssp[key], base = d.dijkstra_binary.ms, vals = algos.map(function (a) { return d[a[0]].ms / base; }), best = Math.min.apply(null, vals);
       rows.forEach(function (row, i) {
         var v = vals[i];
         row.classList.toggle('best', v === best); row.classList.toggle('ref', i === 0 && v !== best);
-        $('i', row).style.width = Math.min(100, 100 * v / MAX) + '%';
+        $('i', row).style.transform = 'scaleX(' + Math.min(1, v / MAX).toFixed(4) + ')';
         $('.num', row).textContent = (v >= 10 ? Math.round(v) : v.toFixed(2)) + '×' + (v > MAX ? ' ▸' : '');
         row.title = algos[i][1] + ': ' + d[algos[i][0]].ms.toFixed(1) + ' ms';
       });
