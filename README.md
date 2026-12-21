@@ -1,7 +1,7 @@
 # Development and analysis of algorithms for finding shortest paths in network systems
 
 Diploma thesis, Astana IT University, 2027.
-Supervisor: Nurlan Ismailov.
+Team: Kairzhan, Abdurroshid, Alim. Supervisor: Nurlan Ismailov.
 
 > Желілік жүйелердегі ең қысқа жолдарды табуға арналған алгоритмдерді әзірлеу және талдау
 > Разработка и анализ алгоритмов для поиска кратчайших путей в сетевых системах
