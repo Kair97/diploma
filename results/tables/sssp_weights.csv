@@ -1,0 +1,49 @@
+family,algorithm,C,median_ms
+gnm,"Dijkstra, binary heap",1,371.4
+gnm,"Dijkstra, binary heap",16,662.4
+gnm,"Dijkstra, binary heap",256,717.5
+gnm,"Dijkstra, binary heap",4096,776.9
+gnm,"Dijkstra, binary heap",65536,648.2
+gnm,"Dijkstra, binary heap",1048576,711.3
+gnm,"Dijkstra, lazy binary heap",1,404.9
+gnm,"Dijkstra, lazy binary heap",16,573.1
+gnm,"Dijkstra, lazy binary heap",256,703.9
+gnm,"Dijkstra, lazy binary heap",4096,861.6
+gnm,"Dijkstra, lazy binary heap",65536,740.2
+gnm,"Dijkstra, lazy binary heap",1048576,823.6
+gnm,"Dijkstra, radix heap",1,217.8
+gnm,"Dijkstra, radix heap",16,279.2
+gnm,"Dijkstra, radix heap",256,250.0
+gnm,"Dijkstra, radix heap",4096,274.7
+gnm,"Dijkstra, radix heap",65536,250.1
+gnm,"Dijkstra, radix heap",1048576,346.6
+gnm,Dial (buckets),1,210.1
+gnm,Dial (buckets),16,219.0
+gnm,Dial (buckets),256,228.0
+gnm,Dial (buckets),4096,238.9
+gnm,Dial (buckets),65536,278.5
+gnm,Dial (buckets),1048576,884.9
+grid,"Dijkstra, binary heap",1,64.0
+grid,"Dijkstra, binary heap",16,88.7
+grid,"Dijkstra, binary heap",256,95.0
+grid,"Dijkstra, binary heap",4096,96.3
+grid,"Dijkstra, binary heap",65536,93.9
+grid,"Dijkstra, binary heap",1048576,96.5
+grid,"Dijkstra, lazy binary heap",1,45.1
+grid,"Dijkstra, lazy binary heap",16,73.4
+grid,"Dijkstra, lazy binary heap",256,82.0
+grid,"Dijkstra, lazy binary heap",4096,86.5
+grid,"Dijkstra, lazy binary heap",65536,81.6
+grid,"Dijkstra, lazy binary heap",1048576,83.3
+grid,"Dijkstra, radix heap",1,20.9
+grid,"Dijkstra, radix heap",16,44.0
+grid,"Dijkstra, radix heap",256,51.6
+grid,"Dijkstra, radix heap",4096,75.7
+grid,"Dijkstra, radix heap",65536,88.0
+grid,"Dijkstra, radix heap",1048576,89.1
+grid,Dial (buckets),1,20.2
+grid,Dial (buckets),16,40.2
+grid,Dial (buckets),256,42.0
+grid,Dial (buckets),4096,63.4
+grid,Dial (buckets),65536,193.8
+grid,Dial (buckets),1048576,2205.1

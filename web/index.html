@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shortest paths in network systems</title>
+<meta name="description" content="Diploma thesis, Astana IT University: development and analysis of algorithms for finding shortest paths in network systems. Live algorithms on the street network of Astana and the measured results.">
+<link rel="stylesheet" href="css/style.css?v=4">
+</head>
+<body>
+
+<div class="bar">
+  <a class="bar__mark" href="#top"><span class="plate">SP</span><span class="long">Shortest paths in network systems</span></a>
+  <nav aria-label="Sections">
+    <a href="#race">Race</a>
+    <a href="#queues">Queues</a>
+    <a href="#failures">Failures</a>
+    <a href="#results">Results</a>
+    <a href="#method">Method</a>
+    <a href="#sources">Sources</a>
+    <a class="pdf" href="assets/Thesis.pdf">Thesis PDF</a>
+  </nav>
+</div>
+
+<aside class="rail" aria-label="Progress through the page">
+  <ol id="rail">
+    <li><a href="#top"><span>Start</span></a></li>
+    <li><a href="#race"><span>Race</span></a></li>
+    <li><a href="#queues"><span>Queues</span></a></li>
+    <li><a href="#failures"><span>Failures</span></a></li>
+    <li><a href="#results"><span>Results</span></a></li>
+    <li><a href="#method"><span>Method</span></a></li>
+    <li><a href="#sources"><span>Sources</span></a></li>
+  </ol>
+</aside>
+
+<main>
+
+<!-- =================================================================== HERO -->
+<header class="hero" id="top">
+  <div class="wrap hero__grid">
+    <div>
+      <p class="eyebrow">Diploma thesis <span aria-hidden="true">/</span> Astana IT University <span aria-hidden="true">/</span> <span data-site="year">2027</span></p>
+      <h1>Shortest paths in network <em>systems</em></h1>
+      <p class="lede">Routers, maps and network controllers keep asking one question: what is the cheapest way from here to there? We built ten ways to answer it, raced them on real and synthetic networks, and measured which one wins where.</p>
+      <ul class="titles" aria-label="Thesis title in three languages">
+        <li><b>EN</b><span>Development and analysis of algorithms for finding shortest paths in network systems</span></li>
+        <li lang="kk"><b>KZ</b><span>Желілік жүйелердегі ең қысқа жолдарды табуға арналған алгоритмдерді әзірлеу және талдау</span></li>
+        <li lang="ru"><b>RU</b><span>Разработка и анализ алгоритмов для поиска кратчайших путей в сетевых системах</span></li>
+      </ul>
+      <div class="facts">
+        <div><strong>10</strong><span>single-source algorithm variants</span></div>
+        <div><strong>5</strong><span>point-to-point techniques</span></div>
+        <div><strong data-v="checks">20,900</strong><span>cross-checks, zero failures</span></div>
+        <div><strong data-v="refs">81</strong><span>cited sources</span></div>
+      </div>
+    </div>
+
+    <figure class="sheet" id="hero">
+      <div class="sheet__head">
+        <span><b>Astana street network</b> &nbsp;<span class="num" data-v="astanaSize">8,191 crossings · 12,057 road sections</span></span>
+        <span class="seg" role="group" aria-label="What a click on the map sets">
+          <button type="button" id="hero-mode-to" aria-pressed="true">Click sets destination</button>
+          <button type="button" id="hero-mode-from" aria-pressed="false">start</button>
+        </span>
+      </div>
+      <div class="map map--hero" id="hero-map" role="img" aria-label="Map of Astana. Dijkstra's algorithm spreads from the start; streets are tinted by driving time; the shortest route is drawn in magenta."></div>
+      <figcaption class="sheet__foot">
+        <span class="readout" id="hero-readout" aria-live="polite">Computing travel times from Astana IT University…</span>
+        <span class="legend" aria-label="Legend: minutes of driving from the start">
+          <span>min</span>
+          <span>
+            <span class="legend__ramp" id="hero-ramp"></span>
+            <span class="legend__ticks"><span>0</span><span>3</span><span>6</span><span>9</span><span>12</span><span>15+</span></span>
+          </span>
+        </span>
+      </figcaption>
+    </figure>
+  </div>
+</header>
+
+<!-- =================================================================== RACE -->
+<section id="race">
+  <div class="wrap">
+    <div class="intro">
+      <div>
+        <p class="kicker"><span class="plate">01</span> Point-to-point queries</p>
+        <h2>Five algorithms, one trip</h2>
+      </div>
+      <div>
+        <p>All five find the same route. They differ in how much of the network they must examine first. Every panel advances at the same pace, one settled vertex at a time, so the algorithm that looks at less finishes sooner.</p>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <label class="field" for="race-from">From <select id="race-from"></select></label>
+      <label class="field" for="race-to">To <select id="race-to"></select></label>
+      <button class="btn" type="button" id="race-random">Random pair</button>
+      <button class="btn btn--go" type="button" id="race-replay">Run again</button>
+      <span class="spacer"></span>
+      <span class="seg" role="group" aria-label="Network">
+        <button type="button" id="race-net-astana" aria-pressed="true">Astana streets</button>
+        <button type="button" id="race-net-small" aria-pressed="false">Small-world graph</button>
+      </span>
+    </div>
+
+    <div class="race" id="race-grid">
+      <article class="sheet lane" data-algo="dijkstra">
+        <div class="sheet__head"><h3>Dijkstra</h3><span class="count"><b>0</b> settled</span></div>
+        <p class="how">Grows a ball around the start until it reaches the target. The 1959 baseline.</p>
+        <div class="map"></div>
+        <div class="sheet__foot"><span class="verdict">&nbsp;</span><span class="num time"></span></div>
+      </article>
+      <article class="sheet lane" data-algo="bidirectional">
+        <div class="sheet__head"><h3>Bidirectional</h3><span class="count"><b>0</b> settled</span></div>
+        <p class="how">Two balls, one from each end (the second in amber). Stops when they meet.</p>
+        <div class="map"></div>
+        <div class="sheet__foot"><span class="verdict">&nbsp;</span><span class="num time"></span></div>
+      </article>
+      <article class="sheet lane" data-algo="astar">
+        <div class="sheet__head"><h3>A* search</h3><span class="count"><b>0</b> settled</span></div>
+        <p class="how">Adds a straight-line lower bound, so the search leans towards the target.</p>
+        <div class="map"></div>
+        <div class="sheet__foot"><span class="verdict">&nbsp;</span><span class="num time"></span></div>
+      </article>
+      <article class="sheet lane" data-algo="alt">
+        <div class="sheet__head"><h3>ALT, 16 landmarks</h3><span class="count"><b>0</b> settled</span></div>
+        <p class="how">Bounds from precomputed distances to 16 landmarks (triangles) and the triangle inequality.</p>
+        <div class="map"></div>
+        <div class="sheet__foot"><span class="verdict">&nbsp;</span><span class="num time"></span></div>
+      </article>
+      <article class="sheet lane" data-algo="ch">
+        <div class="sheet__head"><h3>Contraction hierarchy</h3><span class="count"><b>0</b> settled</span></div>
+        <p class="how">Preprocessing adds shortcuts. A query only climbs upwards from both ends.</p>
+        <div class="map"></div>
+        <div class="sheet__foot"><span class="verdict">&nbsp;</span><span class="num time"></span></div>
+      </article>
+      <aside class="sheet board" aria-live="polite">
+        <h3>Vertices examined</h3>
+        <div id="race-board"></div>
+        <p id="race-note">On the thesis benchmark, the road network of Florida with 1.07 million vertices, a contraction hierarchy scans <strong data-v="flaChScan">253</strong> vertices where Dijkstra scans <strong data-v="flaDijScan">526,785</strong>. The query is <strong data-v="flaChSpeed">3,300</strong> times faster.</p>
+      </aside>
+    </div>
+    <p class="note" id="race-foot">Travel times assume free-flow speeds by road class. Streets are treated as two-way, as in the thesis, where the preprocessing techniques are implemented for undirected networks.</p>
+  </div>
+</section>
+
+<!-- =================================================================== QUEUES -->
+<section id="queues">
+  <div class="wrap">
+    <div class="intro">
+      <div>
+        <p class="kicker"><span class="plate">02</span> Single-source computation</p>
+        <h2>The frontier decides which queue wins</h2>
+      </div>
+      <div>
+        <p>Dijkstra's algorithm keeps the vertices it has reached but not finished in a priority queue. How large that queue becomes depends on the shape of the network, and that decides which data structure is fastest.</p>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn btn--go" type="button" id="front-play">Run both</button>
+      <span class="note" style="margin:0">Amber dots are the vertices waiting in the queue at this moment.</span>
+    </div>
+    <div class="duo">
+      <figure class="sheet">
+        <div class="sheet__head"><b>Street network</b><span class="num" data-v="astanaN">8,191 vertices</span></div>
+        <div class="map" id="front-a"></div>
+        <figcaption class="sheet__foot">
+          <div class="meter"><strong id="front-a-now">0.0%</strong><span>of all vertices<br>are in the queue</span></div>
+          <div class="meter"><strong id="front-a-peak">0.0%</strong><span>peak</span></div>
+        </figcaption>
+        <canvas class="spark" id="front-a-spark" aria-hidden="true"></canvas>
+      </figure>
+      <figure class="sheet">
+        <div class="sheet__head"><b>Small-world graph</b><span class="num" data-v="smallN">1,465 vertices</span></div>
+        <div class="map" id="front-b"></div>
+        <figcaption class="sheet__foot">
+          <div class="meter"><strong id="front-b-now">0.0%</strong><span>of all vertices<br>are in the queue</span></div>
+          <div class="meter"><strong id="front-b-peak">0.0%</strong><span>peak</span></div>
+        </figcaption>
+        <canvas class="spark" id="front-b-spark" aria-hidden="true"></canvas>
+      </figure>
+    </div>
+
+    <div class="panelrow">
+      <div class="prose">
+        <p>On a street network the frontier is a thin ring. In the thesis experiments the queue on the Florida road network never held more than <b data-v="flaPeak">1,028</b> of 1.07 million vertices. A queue that small stays in the processor cache, so the plain binary heap is as fast as anything.</p>
+        <p>In a small-world network almost everything is a few hops away, and the queue swells to <b data-v="gnmPeakPct">62</b> per cent of all vertices. Now queues that avoid comparisons win: the radix heap is <b data-v="gnmRadix">2.8</b> times faster than the binary heap, and even Bellman-Ford, which uses no queue at all, overtakes it.</p>
+        <p class="callout"><b>Finding 1.</b> No priority queue is best everywhere. The ranking on road networks is the reverse of the ranking on small-world networks; only the radix heap is close to the best on both.</p>
+      </div>
+      <figure>
+        <div class="toolbar" style="margin-bottom:6px">
+          <span class="seg" role="group" aria-label="Network of the measurement" id="sssp-tabs"></span>
+        </div>
+        <div class="bars" id="sssp-bars"></div>
+        <p class="bars__axis">running time relative to Dijkstra with a binary heap (1.0)</p>
+        <p class="cap" id="sssp-cap">Median of 10 sources on a network with about one million vertices. Thesis, Table 3.1.</p>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- =================================================================== FAILURES -->
+<section id="failures">
+  <div class="wrap">
+    <div class="intro">
+      <div>
+        <p class="kicker"><span class="plate">03</span> Networks that change</p>
+        <h2>A link fails. Repair the tree, do not rebuild it</h2>
+      </div>
+      <div>
+        <p>A link-state router keeps the shortest path tree rooted at itself. When a link goes down, only the vertices that hung below that link can be affected. The thesis develops an algorithm that recomputes exactly that part, and proves it correct.</p>
+      </div>
+    </div>
+
+    <div class="fail">
+      <figure class="sheet">
+        <div class="sheet__head"><b>Shortest path tree from Astana IT University</b><span>Click any street to close it</span></div>
+        <div class="map map--hero" id="fail-map"></div>
+        <figcaption class="sheet__foot">
+          <span class="readout" id="fail-readout" aria-live="polite">Every street is tinted by its driving time from the root.</span>
+          <span>
+            <button class="btn btn--go" type="button" id="fail-random">Close a random tree link</button>
+            <button class="btn" type="button" id="fail-reset">Reopen all</button>
+          </span>
+        </figcaption>
+      </figure>
+      <div>
+        <ol class="steps" id="fail-steps">
+          <li>Collect the subtree that hangs below the failed link. Only these vertices can change.</li>
+          <li>Give every vertex of the subtree its best connection through a neighbour outside it.</li>
+          <li>Run Dijkstra's algorithm inside the subtree only.</li>
+        </ol>
+        <div class="stat"><strong id="fail-share">0</strong><span id="fail-share-cap">vertices repaired in this demo so far</span></div>
+        <div class="stat"><strong><span data-v="dynLo">660</span>&ndash;<span data-v="dynHi">94,000</span>&times;</strong><span>faster than recomputation on average, measured in the thesis on eight networks with up to 1.07 million vertices</span></div>
+        <p class="theorem"><b>Theorem 2.1.</b> After the repair every vertex carries its exact distance under the new weights, and the parent pointers form a shortest path tree. The running time depends on the size of the subtree, not on the size of the network.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =================================================================== RESULTS -->
+<section id="results">
+  <div class="wrap">
+    <div class="intro">
+      <div>
+        <p class="kicker"><span class="plate">04</span> Measurements</p>
+        <h2>What the experiments show</h2>
+      </div>
+      <div>
+        <p>Four road networks of the 9th DIMACS Implementation Challenge and four synthetic models of communication networks, each with about a million vertices. Every number below is read from the raw records of the experiments.</p>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div>
+        <p class="big"><span data-v="chHi">10,000</span>&times;</p>
+        <h3>Preprocessing pays off on roads, and only there</h3>
+        <p>On road networks a contraction hierarchy answers a random query <span data-v="chLo">720</span> to <span data-v="chHi">10,000</span> times faster than Dijkstra. On random and scale-free graphs its preprocessing takes minutes for 16,000 vertices and did not finish for 262,144.</p>
+      </div>
+      <figure class="chart"><div id="chart-p2p"></div><figcaption>Speed-up over Dijkstra, mean of 1,000 random queries, logarithmic scale. No mark where preprocessing did not finish. Thesis, Table 3.3.</figcaption></figure>
+    </div>
+
+    <div class="finding">
+      <div>
+        <p class="big"><span data-v="scaleFactor">12</span>&times;</p>
+        <h3>Memory, not operation counts, sets the speed</h3>
+        <p>From 4,096 to 4.2 million vertices the binary heap becomes <span data-v="scaleFactor">12</span> times slower per arc, although log&nbsp;n less than doubles. The radix heap, which reads memory in order, slows down far less.</p>
+      </div>
+      <figure class="chart"><div id="chart-scale"></div><figcaption>Running time per arc on random graphs with m = 4n, median of 5 sources. Thesis, Figure 3.2.</figcaption></figure>
+    </div>
+
+    <div class="finding">
+      <div>
+        <p class="big"><span data-v="dynHi">94,000</span>&times;</p>
+        <h3>The cheapest computation is the one avoided</h3>
+        <p>After a tree link fails, the repair touches a few vertices in a small-world network and a few hundred in a road network. The expected size of the affected region equals the mean hop depth of the tree.</p>
+      </div>
+      <figure class="chart"><div id="chart-dyn"></div><figcaption>Mean speed-up of the incremental repair over full recomputation, 150 failures of tree links per network, logarithmic scale. Thesis, Table 3.5.</figcaption></figure>
+    </div>
+
+    <div class="finding">
+      <div>
+        <h3 style="margin-top:0">Which algorithm, when</h3>
+        <p>The practical outcome of the thesis: a decision table for the routing component of a network system.</p>
+      </div>
+      <div class="tablewrap">
+        <table class="advice">
+          <thead><tr><th>Situation</th><th>Use</th><th>Because</th></tr></thead>
+          <tbody>
+            <tr><td>Routing table of one router, integer link costs</td><td>Dijkstra with a radix heap</td><td>Within 10% of the best on roads, <span data-v="gnmRadix">2.8</span>&times; faster than a binary heap on small-world networks</td></tr>
+            <tr><td>Few distinct link costs (hop count, cost classes)</td><td>Dial's bucket algorithm</td><td>Fastest for small weights, unusable for large ones</td></tr>
+            <tr><td>Small-diameter network, no priority queue available</td><td>SPFA with the small-label-first rule</td><td>Competitive on small-world networks, 3&ndash;13&times; slower on roads</td></tr>
+            <tr><td>Many requests between far-apart points of a static, road-like network</td><td>Contraction hierarchies</td><td>Hundreds to thousands of times faster after seconds of preprocessing</td></tr>
+            <tr><td>Costs change often, or the network has no hierarchy</td><td>ALT with 16&ndash;32 landmarks, or bidirectional search</td><td>Preprocessing is a handful of Dijkstra runs</td></tr>
+            <tr><td>A link fails, recovers or changes its cost</td><td>Incremental repair of the tree</td><td>Two to five orders of magnitude faster than recomputation on average</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =================================================================== METHOD -->
+<section id="method">
+  <div class="wrap">
+    <div class="intro">
+      <div>
+        <p class="kicker"><span class="plate">05</span> Method</p>
+        <h2>How the numbers were made, and where they stop</h2>
+      </div>
+      <div><p>The framework is about 1,600 lines of C++17. All algorithms share one graph representation, and each result is checked against a reference before it is recorded.</p></div>
+    </div>
+    <div class="cols">
+      <div>
+        <h3>Verification</h3>
+        <ul>
+          <li><b data-v="checks">20,900</b> randomised cross-checks between the implementations, all passing.</li>
+          <li>Every measured run carries a flag saying whether it agrees with the reference. Disagreements in all experiments: zero.</li>
+          <li>Operation counts (settled vertices, relaxed arcs) are reported next to times, because they do not depend on the machine.</li>
+          <li>The algorithms on this page are a JavaScript port, checked against each other on <span data-v="siteChecks">1,900</span> random queries and updates when the map data is built.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Networks and machine</h3>
+        <div class="tablewrap"><table id="net-table"><thead><tr><th>Network</th><th class="num">Vertices</th><th class="num">Arcs</th><th class="num">Hop radius</th></tr></thead><tbody></tbody></table></div>
+        <p class="cap">Intel Core i5-12500H, 16 GB, GCC 16.2 with -O3; runs pinned to one performance core. Medians over repeated runs with fixed seeds.</p>
+      </div>
+      <div>
+        <h3>Limits</h3>
+        <ul>
+          <li>Timings come from one laptop. Ratios may shift on other hardware; counts and distances will not.</li>
+          <li>Communication networks are represented by synthetic models, not by measured ISP topologies.</li>
+          <li>ALT and contraction hierarchies are implemented for undirected networks and return distances.</li>
+          <li>Only single-link events are studied for the dynamic tree, not batches.</li>
+          <li>The 2025 algorithm of Duan et al. that beats Dijkstra's bound is reviewed, not implemented.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =================================================================== SOURCES -->
+<section id="sources">
+  <div class="wrap">
+    <div class="intro">
+      <div>
+        <p class="kicker"><span class="plate">06</span> Sources</p>
+        <h2>From Dijkstra 1959 to ICALP 2026</h2>
+      </div>
+      <div><p>The <span data-v="refs">81</span> works cited in the thesis, in order of citation. Every DOI was checked against Crossref or DataCite.</p></div>
+    </div>
+    <div class="refs__tools">
+      <input type="search" id="refs-q" placeholder="Filter by author, title or year" aria-label="Filter the reference list">
+      <span class="num" id="refs-count"></span>
+    </div>
+    <ol class="refs" id="refs"></ol>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <div>
+      <h3>Authors</h3>
+      <p class="who" data-site="students">Abdurroshid, Kairzhan, Alim</p>
+      <p>Supervisor: <span data-site="supervisor">Nurlan Ismailov</span><br>Astana IT University, <span data-site="year">2027</span></p>
+    </div>
+    <div>
+      <h3>Take it with you</h3>
+      <ul>
+        <li><a href="assets/Thesis.pdf">Thesis (PDF)</a></li>
+        <li><a href="../src/">C++ framework</a></li>
+        <li><a href="../results/tables/">Result tables (CSV)</a></li>
+        <li><a href="../literature/">Annotated bibliography</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Credits</h3>
+      <p>Map data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, ODbL. Road benchmarks: 9th DIMACS Implementation Challenge. Lettering: Overpass, drawn from Highway Gothic, the alphabet of road signs.</p>
+    </div>
+  </div>
+  <div class="wrap"><small id="colophon">No tracking, no external requests: the page runs from its own folder. Street network extracted <span data-v="osmDate">December 2026</span>.</small></div>
+</footer>
+
+<div class="tip" id="tip" role="status"></div>
+
+<script src="data/site.js?v=4"></script>
+<script src="data/astana.js?v=4"></script>
+<script src="data/smallworld.js?v=4"></script>
+<script src="data/results.js?v=4"></script>
+<script src="data/refs.js?v=4"></script>
+<script src="js/engine.js?v=4"></script>
+<script src="js/map.js?v=4"></script>
+<script src="js/app.js?v=4"></script>
+</body>
+</html>

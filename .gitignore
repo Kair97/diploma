@@ -1,0 +1,10 @@
+# build output and caches
+bin/
+__pycache__/
+*.pyc
+# unpacked road networks (run experiments/unpack_data.py)
+data/dimacs/*.gr
+# logs and private preparation notes
+results/run_log*.txt
+READ_ME_FIRST.md
+DEFENSE_PREP.md

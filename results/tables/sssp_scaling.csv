@@ -1,0 +1,103 @@
+family,algorithm,n,arcs,median_ms,ns_per_arc
+gnm,"Dijkstra, binary heap",4096,32738,0.418,12.76
+gnm,"Dijkstra, binary heap",16376,131040,1.933,14.75
+gnm,"Dijkstra, binary heap",65517,524256,10.428,19.89
+gnm,"Dijkstra, binary heap",262066,2097126,126.391,60.27
+gnm,"Dijkstra, binary heap",1048231,8388562,749.462,89.34
+gnm,"Dijkstra, binary heap",4192899,33554396,4971.328,148.16
+gnm,"Dijkstra, lazy binary heap",4096,32738,0.542,16.54
+gnm,"Dijkstra, lazy binary heap",16376,131040,2.406,18.36
+gnm,"Dijkstra, lazy binary heap",65517,524256,13.774,26.27
+gnm,"Dijkstra, lazy binary heap",262066,2097126,95.192,45.39
+gnm,"Dijkstra, lazy binary heap",1048231,8388562,779.294,92.90
+gnm,"Dijkstra, lazy binary heap",4192899,33554396,4585.660,136.66
+gnm,"Dijkstra, radix heap",4096,32738,0.396,12.10
+gnm,"Dijkstra, radix heap",16376,131040,1.508,11.51
+gnm,"Dijkstra, radix heap",65517,524256,8.122,15.49
+gnm,"Dijkstra, radix heap",262066,2097126,35.546,16.95
+gnm,"Dijkstra, radix heap",1048231,8388562,249.521,29.75
+gnm,"Dijkstra, radix heap",4192899,33554396,1291.565,38.49
+gnm,Dial (buckets),4096,32738,0.460,14.04
+gnm,Dial (buckets),16376,131040,1.248,9.53
+gnm,Dial (buckets),65517,524256,5.889,11.23
+gnm,Dial (buckets),262066,2097126,27.373,13.05
+gnm,Dial (buckets),1048231,8388562,222.407,26.51
+gnm,Dial (buckets),4192899,33554396,1224.919,36.51
+gnm,SPFA + SLF,4096,32738,0.262,8.00
+gnm,SPFA + SLF,16376,131040,1.258,9.60
+gnm,SPFA + SLF,65517,524256,6.609,12.61
+gnm,SPFA + SLF,262066,2097126,53.868,25.69
+gnm,SPFA + SLF,1048231,8388562,417.182,49.73
+gnm,SPFA + SLF,4192899,33554396,2537.700,75.63
+gnm,Bellman-Ford,4096,32738,1.035,31.61
+gnm,Bellman-Ford,16376,131040,4.189,31.97
+gnm,Bellman-Ford,65517,524256,24.078,45.93
+gnm,Bellman-Ford,262066,2097126,127.012,60.56
+grid,"Dijkstra, binary heap",4096,16128,0.271,16.77
+grid,"Dijkstra, binary heap",16384,65024,0.830,12.76
+grid,"Dijkstra, binary heap",65536,261120,3.578,13.70
+grid,"Dijkstra, binary heap",262144,1046528,17.839,17.05
+grid,"Dijkstra, binary heap",1048576,4190208,93.205,22.24
+grid,"Dijkstra, binary heap",4194304,16769024,508.152,30.30
+grid,"Dijkstra, lazy binary heap",4096,16128,0.271,16.80
+grid,"Dijkstra, lazy binary heap",16384,65024,0.891,13.70
+grid,"Dijkstra, lazy binary heap",65536,261120,3.941,15.09
+grid,"Dijkstra, lazy binary heap",262144,1046528,17.357,16.58
+grid,"Dijkstra, lazy binary heap",1048576,4190208,82.595,19.71
+grid,"Dijkstra, lazy binary heap",4194304,16769024,418.617,24.96
+grid,"Dijkstra, radix heap",4096,16128,0.287,17.81
+grid,"Dijkstra, radix heap",16384,65024,0.915,14.07
+grid,"Dijkstra, radix heap",65536,261120,3.562,13.64
+grid,"Dijkstra, radix heap",262144,1046528,14.242,13.61
+grid,"Dijkstra, radix heap",1048576,4190208,57.350,13.69
+grid,"Dijkstra, radix heap",4194304,16769024,264.638,15.78
+grid,Dial (buckets),4096,16128,0.472,29.25
+grid,Dial (buckets),16384,65024,1.249,19.21
+grid,Dial (buckets),65536,261120,2.957,11.32
+grid,Dial (buckets),262144,1046528,10.615,10.14
+grid,Dial (buckets),1048576,4190208,45.462,10.85
+grid,Dial (buckets),4194304,16769024,206.575,12.32
+grid,SPFA + SLF,4096,16128,0.189,11.74
+grid,SPFA + SLF,16384,65024,0.796,12.25
+grid,SPFA + SLF,65536,261120,3.824,14.65
+grid,SPFA + SLF,262144,1046528,23.829,22.77
+grid,SPFA + SLF,1048576,4190208,156.764,37.41
+grid,SPFA + SLF,4194304,16769024,2205.978,131.55
+grid,Bellman-Ford,4096,16128,0.956,59.28
+grid,Bellman-Ford,16384,65024,9.574,147.23
+grid,Bellman-Ford,65536,261120,49.947,191.28
+grid,Bellman-Ford,262144,1046528,485.353,463.77
+rgg,"Dijkstra, binary heap",4087,31824,0.205,6.44
+rgg,"Dijkstra, binary heap",16366,128902,0.943,7.32
+rgg,"Dijkstra, binary heap",65445,519886,5.392,10.37
+rgg,"Dijkstra, binary heap",261812,2090964,60.325,28.85
+rgg,"Dijkstra, binary heap",1047431,8371710,367.150,43.86
+rgg,"Dijkstra, binary heap",4190324,33528132,2051.091,61.18
+rgg,"Dijkstra, lazy binary heap",4087,31824,0.222,6.98
+rgg,"Dijkstra, lazy binary heap",16366,128902,0.932,7.23
+rgg,"Dijkstra, lazy binary heap",65445,519886,4.960,9.54
+rgg,"Dijkstra, lazy binary heap",261812,2090964,30.210,14.45
+rgg,"Dijkstra, lazy binary heap",1047431,8371710,252.697,30.18
+rgg,"Dijkstra, lazy binary heap",4190324,33528132,2421.799,72.23
+rgg,"Dijkstra, radix heap",4087,31824,0.309,9.71
+rgg,"Dijkstra, radix heap",16366,128902,1.232,9.56
+rgg,"Dijkstra, radix heap",65445,519886,6.026,11.59
+rgg,"Dijkstra, radix heap",261812,2090964,38.245,18.29
+rgg,"Dijkstra, radix heap",1047431,8371710,239.418,28.60
+rgg,"Dijkstra, radix heap",4190324,33528132,2034.743,60.69
+rgg,Dial (buckets),4087,31824,7.357,231.17
+rgg,Dial (buckets),16366,128902,7.207,55.91
+rgg,Dial (buckets),65445,519886,10.566,20.32
+rgg,Dial (buckets),261812,2090964,41.163,19.69
+rgg,Dial (buckets),1047431,8371710,216.202,25.83
+rgg,Dial (buckets),4190324,33528132,1854.832,55.32
+rgg,SPFA + SLF,4087,31824,0.156,4.90
+rgg,SPFA + SLF,16366,128902,0.630,4.89
+rgg,SPFA + SLF,65445,519886,3.389,6.52
+rgg,SPFA + SLF,261812,2090964,25.557,12.22
+rgg,SPFA + SLF,1047431,8371710,199.948,23.88
+rgg,SPFA + SLF,4190324,33528132,2025.393,60.41
+rgg,Bellman-Ford,4087,31824,2.522,79.25
+rgg,Bellman-Ford,16366,128902,19.944,154.73
+rgg,Bellman-Ford,65445,519886,113.161,217.67
+rgg,Bellman-Ford,261812,2090964,2096.275,1002.54
