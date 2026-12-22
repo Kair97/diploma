@@ -75,8 +75,8 @@ def front_matter():
         radix heap), Dial's bucket algorithm, the Bellman-Ford algorithm and two queue-based label-correcting methods. For
         point-to-point queries the thesis implements bidirectional search, A""" + AST + """ search, the landmark-based ALT
         algorithm and contraction hierarchies. For networks whose link costs change, an incremental algorithm that repairs
-        the shortest path tree after a link failure, recovery or cost change was developed and its correctness was proved.
-        All implementations are cross-validated against each other on 20,900 randomised checks."""),
+        the shortest path tree after a link failure, recovery or cost change was implemented, its correctness was proved for cost increases and decreases, and its expected cost was characterised exactly.
+        All implementations are cross-validated against each other on 24,960 randomised checks."""),
         "ABSTRACT_RESULTS",  # replaced by a paragraph with measured numbers in build.py
         P("""The results are summarised as practical recommendations for choosing a shortest path algorithm in a network
         system. The framework, the measurement scripts and all raw data are provided so that every number in the thesis
@@ -103,7 +103,7 @@ def introduction():
         Duan et al. presented the first algorithm that is asymptotically faster than Dijkstra's algorithm on sparse
         directed graphs [@duan2025], and in 2024 Haeupler et al. proved in what precise sense Dijkstra's algorithm is
         nevertheless optimal [@haeupler2024]. At the same time the gap between asymptotic analysis and measured
-        performance is wide: independent implementations of the new algorithm are several times slower than a binary-heap
+        performance is wide: independent implementations of the new algorithm are several times slower than a heap-based
         Dijkstra on graphs with millions of vertices [@castro2025;@valko2025], and experimental studies have repeatedly
         shown that simple, cache-friendly data structures outperform theoretically superior ones [@cherkassky1996;@larkin2014].
         For an engineer who must choose an algorithm for a concrete network system, the asymptotic bound alone is
@@ -116,7 +116,7 @@ def introduction():
         P("""**Objectives.** To achieve the aim, the following tasks were set:"""),
         OL("to review the theory of shortest path algorithms, from the classical methods to the results of 2022-2026, and their use in routing protocols;",
            "to design and implement an experimental framework containing the algorithms under study in one code base with common data structures and operation counters;",
-           "to develop an incremental algorithm for repairing a shortest path tree after a change of a link cost and to prove its correctness;",
+           "to implement an incremental algorithm for repairing a shortest path tree after a change of a link cost, to prove its correctness and to characterise its expected cost;",
            "to verify all implementations by mutual cross-checking on randomised inputs;",
            "to carry out computational experiments on real road networks and on synthetic topologies that model communication networks, and to analyse how the structure of the network, the range of the weights and the size of the network affect each algorithm;",
            "to formulate practical recommendations for selecting an algorithm for a given network system."),
@@ -130,7 +130,7 @@ def introduction():
         preprocessing-based point-to-point techniques is determined by the structure of the network: it reaches orders of
         magnitude on road-like networks but is not transferable to small-world topologies. (H3) After a change of a single
         link, repairing the shortest path tree requires the examination of only a small fraction of the network on
-        average and is therefore substantially faster than recomputation, which is what a link-state router needs."""),
+        average and is therefore substantially faster than recomputation."""),
         P("""**Research methods.** The thesis follows the methodology of algorithm engineering -- the cycle of design,
         analysis, implementation and experiment [@sanders2009] -- and the established rules of experimental analysis of
         algorithms [@johnson2002;@mcgeoch2012]: asymptotic analysis in the word-RAM and comparison models, proofs of
@@ -140,9 +140,10 @@ def introduction():
         is (i) a compact open framework in which ten single-source algorithms, five point-to-point techniques and a dynamic
         shortest path tree share the same graph representation and are validated against each other; (ii) an experimental
         comparison that places the benchmark road networks of the 9th DIMACS Implementation Challenge [@demetrescu2009]
-        next to synthetic models of communication networks under identical conditions, including an explicit negative
-        result on the applicability of contraction hierarchies to scale-free topologies; (iii) a simple incremental
-        repair algorithm for link-state routing with a proof of correctness and a measurement of its affected region; and
+        next to synthetic models and measured topologies of communication networks under identical conditions, including
+        the observation that contraction hierarchies, as implemented here, become impractical on random and scale-free
+        topologies; (iii) for the subtree-repair scheme of incremental routing, a complete proof of correctness, an
+        exact characterisation of the expected size of the repaired region and its measurement on every tree link; and
         (iv) a decision table that can be used directly when designing the routing component of a network system."""),
         P("""**Structure of the thesis.** The thesis consists of an introduction, three chapters, a conclusion, a list of
         references and appendices. Chapter 1 gives the formal statement of the problem and reviews the literature.
@@ -188,7 +189,7 @@ def chapter1():
         *decrease-key* operations. Table {ref:tab:complexity} lists the bounds for the structures that are relevant to
         this work. The binary heap [@williams1964] and its $d$-ary generalisation [@johnson1975] give
         $O((n + m) \\log n)$; the Fibonacci heap of Fredman and Tarjan [@fredman1987] achieves $O(m + n \\log n)$, which
-        is optimal for any algorithm that outputs the vertices in sorted order of distance; the pairing heap
+        is optimal in the comparison model for any algorithm that outputs the vertices in sorted order of distance; the pairing heap
         [@fredman1986] was proposed as its practical counterpart. When the weights are integers bounded by $C$, sorting
         can be avoided: Dial's implementation [@dial1969] stores vertices in an array of $C + 1$ buckets, and the radix
         heap of Ahuja et al. [@ahuja1990] needs only $O(\\log C)$ buckets. Thorup showed that on the word RAM the
@@ -231,7 +232,7 @@ def chapter1():
         1950s, Bernstein, Nanongkai and Wulff-Nilsen obtained a near-linear randomised algorithm for integer weights
         [@bernstein2025] and Fineman the first improvement for real weights [@fineman2024]."""),
         P("""The practical impact of these results is so far limited. Castro et al. implemented the algorithm of
-        [@duan2025] and report that Dijkstra's algorithm with a binary heap remains three to four times faster on random
+        [@duan2025] and report that Dijkstra's algorithm remains three to four times faster on random
         graphs, grids and road networks with up to ten million vertices [@castro2025]; Valko et al. reached the same
         conclusion on payment-channel network topologies [@valko2025]. For this reason the experimental part of this
         thesis concentrates on the algorithms that are competitive in practice and treats the new algorithm as
@@ -257,7 +258,7 @@ def chapter1():
         absorbed within seconds."""),
         P("""Table {ref:tab:survey} reproduces representative figures from the survey of Bast et al. [@bast2016] for the
         road network of Western Europe (18 million vertices). They show the characteristic trade-off between
-        preprocessing effort, memory and query time, with speed-ups of four to six orders of magnitude over Dijkstra's
+        preprocessing effort, memory and query time, with speed-ups of three to six orders of magnitude over Dijkstra's
         algorithm. Abraham et al. explained this success theoretically by introducing the *highway dimension* of a
         network and proving that CH, transit nodes and hub labels are efficient when it is small [@abraham2016]. Road
         networks appear to have this property; for social and web graphs other methods, such as pruned landmark

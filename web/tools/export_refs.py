@@ -6,11 +6,11 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "thesis"))
-import content_a, content_b, content_c, engine, refs  # noqa: E402
+import content_a, content_b, content_c, content_d, engine, refs  # noqa: E402
 
 S = json.load(open(os.path.join(ROOT, "results", "summary.json")))
 blocks = (content_a.front_matter() + content_a.introduction() + content_a.chapter1() + content_b.chapter2(S)
-          + content_c.chapter3(S) + content_c.conclusion(S) + content_c.appendices(S))
+          + content_c.chapter3(S) + content_d.conclusion(S) + content_d.appendices(S))
 blocks = [b for b in blocks if b != "ABSTRACT_RESULTS"]
 num = engine.Numbering(blocks)
 out = []

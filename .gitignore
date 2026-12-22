@@ -4,8 +4,12 @@ __pycache__/
 *.pyc
 # unpacked road networks (run experiments/unpack_data.py)
 data/dimacs/*.gr
+data/snap/*.txt
 # logs and private preparation notes
 results/run_log*.txt
 READ_ME_FIRST.md
 DEFENSE_PREP.md
 .ux-profile.md
+guide/
+thesis/output/preview/
+experiments/remeasure.cmd

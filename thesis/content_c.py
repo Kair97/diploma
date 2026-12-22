@@ -63,14 +63,12 @@ def section_sssp(S):
         P(f"""Table {{ref:tab:sssp}} contains the median running time of the ten algorithms on the eight main networks,
         and Figure {{ref:fig:sssp-rel}} shows the same data relative to the binary heap for four of them. Three
         groups of results can be distinguished."""),
-        TAB("tab:sssp", "Single-source shortest paths: median running time in milliseconds (10 sources; 3 sources for the last two rows)",
+        TAB("tab:sssp", "Single-source shortest paths: median running time in milliseconds (10 sources)",
             ["Algorithm"] + [short_grid(g) for g in MAIN], rows, size=9, widths=[4.3] + [1.5] * 8),
         FIG("fig:sssp-rel", "fig_sssp_relative", "Running time of single-source algorithms relative to Dijkstra's algorithm with a binary heap (smaller is better)", width=16.5),
         P(f"""*Road networks.* The simplest queues are the fastest. The lazy binary heap, the addressable binary heap and
-        the radix heap are within about ten per cent of each other (the lazy heap needs {lz[0]:.2f}-{lz[1]:.2f} of the
-        time of the addressable one), whereas the 4-ary heap is {d4[0]:.1f}-{d4[1]:.1f} times and the pairing heap
-        {pr[0]:.1f}-{pr[1]:.1f} times slower than the binary heap. Dial's algorithm, which is the fastest method on
-        the synthetic networks, is {dl[0]:.1f}-{dl[1]:.1f} times slower here: road weights reach
+        the radix heap are within about ten per cent of each other, a difference of the same order as the variation between sources (Appendix B), whereas the 4-ary heap is {d4[0]:.1f}-{d4[1]:.1f} times and the pairing heap
+        {pr[0]:.1f}-{pr[1]:.1f} times slower than the binary heap. Dial's algorithm, which is the fastest method on three of the four synthetic networks, is {dl[0]:.1f}-{dl[1]:.1f} times slower here: road weights reach
         {S['graphs']['FLA-d']['maxw']:,} and distances reach {S['graphs']['FLA-d']['ecc'] / 1e6:.0f} million units, so
         that the algorithm spends its time stepping over empty buckets. The explanation of the heap results is the
         size of the queue: Section {{ref:sec:res-frontier}} shows that on road networks the queue never holds more
@@ -85,8 +83,8 @@ def section_sssp(S):
         {r('GNM-1M', 'dijkstra_pairing'):.1f} times slower. The most unexpected result concerns the label-correcting
         methods: SPFA with the SLF rule ({ms(t('GNM-1M', 'spfa_slf'))} ms) is faster than every comparison-based
         variant of Dijkstra's algorithm, and even the plain Bellman-Ford algorithm
-        ({ms(t('GNM-1M', 'bellman_ford'))} ms on GNM-1M, {ms(t('BA-1M', 'bellman_ford'))} ms on BA-1M) is faster
-        than the binary heap. The reason is the small depth of these networks: Bellman-Ford terminates after
+        ({ms(t('GNM-1M', 'bellman_ford'))} ms on GNM-1M, {ms(t('BA-1M', 'bellman_ford'))} ms on BA-1M) needs only
+        {r('GNM-1M', 'bellman_ford'):.1f} and {r('BA-1M', 'bellman_ford'):.1f} times the time of the binary heap. The reason is the small depth of these networks: Bellman-Ford terminates after
         {T['GNM-1M']['bellman_ford']['rounds']:.0f} and {T['BA-1M']['bellman_ford']['rounds']:.0f} rounds on average,
         and SPFA with SLF scans a vertex only {scans('GNM-1M', 'spfa_slf'):.1f} times on average, while each of its
         operations is a sequential pass over memory without any heap maintenance."""),
@@ -96,8 +94,7 @@ def section_sssp(S):
         {scans('NY-d', 'spfa_slf'):.0f}-{scans('FLA-d', 'spfa_slf'):.0f} per vertex but still leaves a factor of
         {sl[0]:.1f}-{sl[1]:.0f}. Bellman-Ford needs {T['NY-d']['bellman_ford']['rounds']:.0f} rounds on NY-d and
         {T['FLA-d']['bellman_ford']['rounds']:,.0f} rounds on FLA-d, where it takes
-        {t('FLA-d', 'bellman_ford') / 1000:.1f} s -- {bf[1]:.0f} times more than Dijkstra's algorithm. The number of
-        rounds is the number of arcs on the longest shortest path, which for a distance-vector protocol corresponds to
+        {t('FLA-d', 'bellman_ford') / 1000:.1f} s -- {bf[1]:.0f} times more than Dijkstra's algorithm. The number of rounds is bounded by the largest number of arcs on a shortest path, which for a distance-vector protocol corresponds to
         the number of message exchanges needed to converge; the experiment therefore also illustrates why distance-vector
         routing is restricted to networks of small diameter. On the random geometric network, in contrast, SPFA with
         SLF is the fastest of all methods ({ms(t('RGG-1M', 'spfa_slf'))} ms against
@@ -119,7 +116,7 @@ def section_sssp(S):
         amortised bound, determines the speed of priority queues. The radix heap degrades much less
         ({sc('gnm', 'dijkstra_radix', gn[0]):.0f} to {sc('gnm', 'dijkstra_radix', gn[-1]):.0f} ns per arc) because it
         touches its buckets sequentially. On grids, where the queue is small and consecutive scans touch neighbouring
-        vertices, all variants of Dijkstra's algorithm scale almost ideally, for example Dial's algorithm stays between
+        vertices, the simple queues scale well, for example Dial's algorithm stays between
         {min(sc('grid', 'dial', k) for k in gr[2:]):.0f} and {max(sc('grid', 'dial', k) for k in gr[2:]):.0f} ns per
         arc from $2^{{16}}$ vertices on."""),
         FIG("fig:scaling", "fig_sssp_scaling", "Running time per arc as a function of the number of vertices (median of 5 sources; logarithmic axes)", width=16.5),
@@ -141,7 +138,7 @@ def section_sssp(S):
         explodes when the distances become large: from {ms(w('grid', 'dial', 1))} ms at $C = 1$ to
         {w('grid', 'dial', 1048576) / 1000:.1f} s at $C = 2^{{20}}$ on the grid and from
         {ms(w('gnm', 'dial', 1))} ms to {w('gnm', 'dial', 1048576) / 1000:.1f} s on the random graph. The radix heap
-        follows its $O(m + n \\log C)$ bound and slows down only moderately
+        depends on $C$ only logarithmically and slows down only moderately
         ({ms(w('gnm', 'dijkstra_radix', 1))} to {ms(w('gnm', 'dijkstra_radix', 1048576))} ms on the random graph); it
         overtakes Dial's algorithm between $C = 2^{{12}}$ and $C = 2^{{16}}$ on both networks and is never
         noticeably slower than the comparison-based heaps. The comparison-based heaps do not depend on $C$
@@ -164,7 +161,7 @@ def section_frontier(S):
         H3("Size of the priority queue", "sec:res-frontier"),
         P(f"""To explain the ranking of the heaps, the peak number of vertices in the queue and the number of
         decrease-key operations were recorded for Dijkstra's algorithm with an addressable heap
-        (Table {{ref:tab:queue}}). On the road networks the queue never contains more than
+        (Table {{ref:tab:queue}}). On the road networks the queue contains, at its peak and in the median over the sources, only
         {min(road):.2f}-{max(road):.2f} per cent of the vertices -- {Q['NY-d']['peak_median']:,.0f} entries on NY-d and
         {Q['FLA-d']['peak_median']:,.0f} on FLA-d -- because the search front in a nearly planar network is a
         "circle" whose length grows like the square root of the area it encloses. Such a heap occupies ten to fifteen
@@ -175,7 +172,7 @@ def section_frontier(S):
         scattered over memory, and there are {Q['GNM-1M']['decrease_per_vertex']:.1f} decrease-key operations per vertex
         compared with {Q['FLA-d']['decrease_per_vertex']:.2f} on FLA-d. This is where structures that avoid
         comparisons and random accesses (radix heap, buckets) or reduce the height of the tree (8-ary heap) pay off.
-        The data confirm hypothesis H1: the spread between the best and the worst queue is
+        The spread between the best and the worst queue is
         {max(S['sssp']['GNM-1M'][a]['ms'] for a, _ in SSSP_ROWS[:7]) / min(S['sssp']['GNM-1M'][a]['ms'] for a, _ in SSSP_ROWS[:7]):.1f}-fold
         on GNM-1M and
         {max(S['sssp']['FLA-d'][a]['ms'] for a, _ in SSSP_ROWS[:7]) / min(S['sssp']['FLA-d'][a]['ms'] for a, _ in SSSP_ROWS[:7]):.1f}-fold
@@ -254,8 +251,10 @@ def section_p2p(S):
         P(f"""The two metrics behave differently, as observed in [@geisberger2012;@bast2016]: with travel times the
         hierarchy of the road network is more pronounced (fast roads are strongly preferred), so CH needs fewer
         shortcuts and its queries are faster than with distances (for example {tm('FLA-t', 'ch'):.0f} against
-        {tm('FLA-d', 'ch'):.0f} microseconds on Florida), whereas the landmark bounds of ALT are tighter for the
-        distance metric (speed-up {altd[0]:.0f}-{altd[1]:.0f} against {altt[0]:.0f}-{altt[1]:.0f})."""),
+        {tm('FLA-d', 'ch'):.0f} microseconds on Florida), whereas ALT performs similarly on both metrics (speed-up {altd[0]:.0f}-{altd[1]:.0f} with distances,
+        {altt[0]:.0f}-{altt[1]:.0f} with travel times). Bidirectional search helps less than on the continental
+        network of Table {{ref:tab:survey}}: on these smaller, elongated networks the two balls of a random
+        long-distance query together cover most of the network before they meet."""),
     ]
     return out
 
@@ -295,23 +294,28 @@ def section_p2p_more(S):
     for g in big:
         if "ch_timeout" in Pp[g]["prep"]:
             c = prep(g, "ch_timeout")
-            parts.append(f"""on {g} it did not finish within the limit of {c['seconds']:.0f} seconds
-            ({100 * c['bytes'] / Pp[g]['n']:.0f} per cent of the vertices contracted,
-            {100 * c['extra'] / (Pp[g]['m'] / 2):.0f} per cent shortcuts so far)""")
+            if c["bytes"] == 0:
+                parts.append(f"""on {g} the limit of 120 seconds was reached while the initial contraction order was
+                still being computed""")
+            else:
+                parts.append(f"""on {g} the limit of 120 seconds was reached with
+                {100 * c['bytes'] / Pp[g]['n']:.0f} per cent of the vertices contracted""")
     ny = prep("NY-d", "ch")["seconds"]
-    out.append(P(f"""On the small-world topologies the hierarchical approach breaks down: {'; '.join(' '.join(p.split()) for p in parts)}.
-        For comparison, the New York road network with 264,346 vertices is preprocessed in {ny:.0f} seconds. The reason
-        is structural. Contracting a vertex of degree $k$ can create up to $k(k-1)/2$ shortcuts; in a road network
-        witnesses are almost always found and the remaining graph stays sparse, but in a random or scale-free graph
-        the neighbours of a vertex have no short alternative connections, the remaining graph becomes dense, and both
-        the number of shortcuts and the cost of the witness searches grow quickly. This is the experimental
-        counterpart of the theory of highway dimension [@abraham2016] and agrees with the conclusion of
-        [@sommer2014] that road-network techniques do not carry over to complex networks. On these networks plain
+    out.append(P(f"""On the networks of small diameter the hierarchical approach breaks down (time limit 300 seconds for
+        the 16,384-vertex instances): {'; '.join(' '.join(p.split()) for p in parts)}.
+        For comparison, the New York road network with 264,346 vertices is preprocessed in {ny:.0f} seconds. Two
+        effects are visible in the data. On the random graph the remaining graph becomes dense: contracting a vertex
+        of degree $k$ can create up to $k(k-1)/2$ shortcuts, and where the neighbours of a vertex have no short
+        alternative connections almost all of them are needed. On the scale-free graphs the hubs dominate: simulating
+        the contraction of a vertex with thousands of neighbours requires a witness search per neighbour, and this
+        implementation re-evaluates the priority of every neighbour after each contraction. A tuned implementation
+        would postpone the hubs and would get further; the experiment therefore shows that the technique, as
+        implemented here, is not robust outside road-like networks, in agreement with the theory of highway dimension
+        [@abraham2016] and with [@sommer2014], and not that it is impossible there. On these networks plain
         bidirectional search is already very effective, because two small balls meet after exploring only a tiny part
         of the network: its speed-up is {sp(big[0], 'bidirectional'):.0f} on {big[0]} and
-        {sp(big[1], 'bidirectional'):.0f} on {big[1]} without any preprocessing, whereas ALT with 16 landmarks reaches
-        only {sp(big[0], 'alt'):.1f} and {sp(big[1], 'alt'):.1f}. Hypothesis H2 is therefore confirmed in both of its
-        parts."""))
+        {sp(big[1], 'bidirectional'):.0f} on {big[1]} without any preprocessing, and the unidirectional ALT variant
+        with 16 landmarks reaches {sp(big[0], 'alt'):.1f} and {sp(big[1], 'alt'):.1f}."""))
     # ---- Dijkstra rank
     g0 = "FLA-d"
     r = R[g0]
@@ -348,7 +352,8 @@ def section_p2p_more(S):
         {lk(road, 64, 'reduction'):.0f}; on the scale-free network BA-256k the corresponding factors are
         {lk('BA-256k', 1, 'reduction'):.1f}, {lk('BA-256k', 16, 'reduction'):.0f} and
         {lk('BA-256k', 64, 'reduction'):.0f}. The query time improves less than the search space, because every
-        relaxation evaluates $k$ differences and reads $k$ table entries: on {road} the speed-up is
+        label improvement evaluates $k$ differences and reads $k$ table entries (the implementation uses all
+        landmarks for every query, without the selection of active landmarks proposed in [@goldberg2005]): on {road} the speed-up is
         {lk(road, 16, 'speedup'):.0f} for $k = 16$, {lk(road, 32, 'speedup'):.0f} for $k = 32$ and
         {lk(road, 64, 'speedup'):.0f} for $k = 64$, so the last doubling of the memory (from
         {L[road]['32']['bytes'] / 2**20:.0f} to {L[road]['64']['bytes'] / 2**20:.0f} MB) brings no further gain, and
@@ -357,7 +362,8 @@ def section_p2p_more(S):
         the gap between search space and time is largest (speed-up {lk('BA-256k', 64, 'speedup'):.0f} for a search
         space reduced {lk('BA-256k', 64, 'reduction'):.0f} times), because the scanned vertices include hubs with
         thousands of arcs, each of which costs a bound evaluation. Between 16 and 32 landmarks is therefore a
-        reasonable choice in all cases examined."""),
+        reasonable choice in the cases examined; with 200 query pairs the second digit of these speed-ups is not
+        reliable."""),
         FIG("fig:landmarks", "fig_alt_landmarks", "ALT: reduction of the search space and of the query time relative to Dijkstra's algorithm as a function of the number of landmarks (200 random pairs)", width=13.5),
     ]
     return out
@@ -486,7 +492,8 @@ def chapter3(S):
             blocks += section_frontier(S)
         else:
             blocks.append(b)
-    return blocks + section_p2p(S) + section_p2p_more(S) + section_dynamic(S) + section_discussion(S)
+    import content_d as D
+    return blocks + section_p2p(S) + section_p2p_more(S) + D.section_dynamic(S) + D.section_real(S) + D.section_discussion(S)
 
 
 def conclusion(S):

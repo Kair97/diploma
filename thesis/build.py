@@ -14,6 +14,7 @@ sys.path.insert(0, HERE)
 
 import content_a
 import content_b
+import content_d
 import engine
 import refs
 
@@ -29,8 +30,8 @@ def main():
         S = json.load(f)
     blocks = content_a.front_matter() + content_a.introduction() + content_a.chapter1() + content_b.chapter2(S)
     if content_c:
-        blocks += content_c.chapter3(S) + content_c.conclusion(S) + [content_a.H1s("References"), ("refs",)] + content_c.appendices(S)
-        abstract = content_c.abstract_results(S)
+        blocks += content_c.chapter3(S) + content_d.conclusion(S) + [content_a.H1s("References"), ("refs",)] + content_d.appendices(S)
+        abstract = content_d.abstract_results(S)
     else:
         blocks += [content_a.H1s("References"), ("refs",)]
         abstract = content_a.P("[results]")

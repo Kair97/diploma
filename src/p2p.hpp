@@ -223,25 +223,36 @@ class CH {
         wheap.reset(new DaryHeap<4>(n));
         std::vector<int64_t> prio(n);
         LazyBinaryHeapSigned pq;
+        has_deadline = time_limit_seconds > 0;
+        timed_out = false;
+        if (has_deadline) deadline = t0 + std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(time_limit_seconds));
         for (NodeId v = 0; v < n; ++v) {
             prio[v] = priority(v, nullptr, witness_limit_estimate);
             pq.push(prio[v], v);
+            if (timed_out || (has_deadline && (v & 63) == 0 && std::chrono::steady_clock::now() > deadline)) {
+                preprocessing_seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+                contracted_before_abort = 0;   // the limit was reached while the initial priorities were being computed
+                initial_priorities_done = v + 1;
+                adj.clear();
+                return false;
+            }
         }
+        initial_priorities_done = n;
         std::vector<Edge> up_edges;
         std::vector<Edge> sc;
         uint32_t order = 0;
         while (!pq.empty()) {
             auto [p, v] = pq.pop();
             if (contracted[v] || p != prio[v]) continue;  // stale entry
-            if (time_limit_seconds > 0 && (order & 255) == 0 &&
-                std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() > time_limit_seconds) {
+            sc.clear();
+            int64_t np = timed_out ? 0 : priority(v, &sc, witness_limit_contract);
+            // the limit is also checked inside priority(): one vertex of very high degree can take minutes
+            if (timed_out || (has_deadline && (order & 255) == 0 && std::chrono::steady_clock::now() > deadline)) {
                 preprocessing_seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
                 contracted_before_abort = order;
                 adj.clear();
                 return false;
             }
-            sc.clear();
-            int64_t np = priority(v, &sc, witness_limit_contract);
             if (!pq.empty() && np > pq.top_key()) {  // lazy update: priority got worse, re-insert
                 prio[v] = np;
                 pq.push(np, v);
@@ -275,6 +286,9 @@ class CH {
         return true;
     }
     uint32_t contracted_before_abort = 0;
+    uint32_t initial_priorities_done = 0;
+    bool has_deadline = false, timed_out = false;
+    std::chrono::steady_clock::time_point deadline;
     size_t bytes() const { return up.arcs.size() * sizeof(Arc) + up.first.size() * sizeof(uint32_t); }
 
     Dist query(NodeId s, NodeId t, Search& F, Search& B, Stats& st, bool stall = true) const {
@@ -374,6 +388,10 @@ class CH {
             Dist limit = 0;
             for (size_t j = i + 1; j < nb.size(); ++j) limit = std::max<Dist>(limit, Dist(nb[i].w) + nb[j].w);
             if (i + 1 == nb.size()) break;
+            if (has_deadline && (i & 15) == 0 && std::chrono::steady_clock::now() > deadline) {
+                timed_out = true;
+                break;
+            }
             witness_search(u, v, limit, witness_limit);
             for (size_t j = i + 1; j < nb.size(); ++j) {
                 Dist via = Dist(nb[i].w) + nb[j].w;

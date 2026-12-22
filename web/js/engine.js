@@ -96,6 +96,27 @@
   }
   function dijkstra(g, s, t) { return search(g, s, t === undefined ? -1 : t, null); }
 
+  // The same loop once more, written out step by step for the small explainer on the page:
+  // ['settle', v] when v leaves the queue with its final label, and ['relax', v, u, old, candidate, w] for every
+  // arc v-u that is examined (the label of u improves when candidate < old).
+  function relaxTrace(g, s) {
+    var n = g.n, first = g.first, to = g.to, w = g.w;
+    var dist = new Uint32Array(n).fill(INF), parent = new Int32Array(n).fill(-1), done = new Uint8Array(n), heap = new Heap(n), events = [];
+    dist[s] = 0; heap.update(s, 0);
+    while (heap.size > 0) {
+      var v = heap.pop(), dv = dist[v];
+      done[v] = 1; events.push(['settle', v]);
+      for (var i = first[v], e = first[v + 1]; i < e; i++) {
+        var u = to[i];
+        if (done[u]) continue;
+        var nd = dv + w[i];
+        events.push(['relax', v, u, dist[u], nd, w[i]]);
+        if (nd < dist[u]) { dist[u] = nd; parent[u] = v; heap.update(u, nd); }
+      }
+    }
+    return { events: events, dist: dist, parent: parent };
+  }
+
   // Euclidean bound: every weight is at least (length / vmax), so straight-line distance / vmax never overestimates.
   function astar(g, s, t, vmax) {
     var x = g.x, y = g.y, tx = x[t], ty = y[t];
@@ -398,7 +419,7 @@
   }
 
   root.SP = {
-    INF: INF, DOWN: DOWN, makeGraph: makeGraph, Heap: Heap, dijkstra: dijkstra, astar: astar, bidirectional: bidirectional,
+    INF: INF, DOWN: DOWN, makeGraph: makeGraph, Heap: Heap, dijkstra: dijkstra, relaxTrace: relaxTrace, astar: astar, bidirectional: bidirectional,
     buildLandmarks: buildLandmarks, alt: alt, chBuild: chBuild, chLoad: chLoad, chQuery: chQuery, DynamicSPT: DynamicSPT,
     genGeometric: genGeometric, genRandom: genRandom, genGrid: genGrid, rng: rng
   };

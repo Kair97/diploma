@@ -1,7 +1,8 @@
 /* Network loading and map drawing.
  * NET.astana()  - the street network of Astana with its contraction hierarchy
  * NET.small()   - the small-world comparison graph
- * new MapView(container, net) - three stacked canvases (roads / search / route) plus HTML pins */
+ * new MapView(container, net) - three stacked canvases (roads / search / route) plus HTML pins.
+ * The top canvas is the only one that is cleared every frame: it carries the moving front, the route and its head. */
 (function () {
   'use strict';
   var SP = window.SP, D = window.SP_DATA || {};
@@ -97,8 +98,10 @@
     if (!reverse) { ctx.moveTo(gxy[2 * a] * s + ox, gxy[2 * a + 1] * s + oy); for (i = a + 1; i < b; i++) ctx.lineTo(gxy[2 * i] * s + ox, gxy[2 * i + 1] * s + oy); }
     else { ctx.moveTo(gxy[2 * b - 2] * s + ox, gxy[2 * b - 1] * s + oy); for (i = b - 2; i >= a; i--) ctx.lineTo(gxy[2 * i] * s + ox, gxy[2 * i + 1] * s + oy); }
   };
+  // reveal = { key: one number in [0, 1] per edge, p } draws only the edges with key <= p; null draws them all
+  MapView.prototype.setReveal = function (key, p) { this.reveal = key ? { key: key, p: p } : null; this.drawBase(); };
   MapView.prototype.drawBase = function () {
-    var ctx = this.base, net = this.net, g = net.g, self = this, e, c;
+    var ctx = this.base, net = this.net, g = net.g, self = this, rv = this.reveal, e, c;
     ctx.fillStyle = THEME.sheet; ctx.fillRect(0, 0, this.w, this.h);
     if (net.water) {
       ctx.fillStyle = THEME.water; ctx.strokeStyle = THEME.water;
@@ -112,7 +115,7 @@
     for (c = 4; c >= 0; c--) {
       if (!widths[c]) continue;
       ctx.globalAlpha = alphas[c]; ctx.lineWidth = widths[c] * k; ctx.beginPath();
-      for (e = 0; e < g.m; e++) if (net.ecls[e] === c) this.trace(ctx, e);
+      for (e = 0; e < g.m; e++) if (net.ecls[e] === c && (!rv || rv.key[e] <= rv.p)) this.trace(ctx, e);
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
@@ -131,32 +134,54 @@
     if (e >= 0) this.trace(ctx, e); else { ctx.moveTo(this.X(this.net.g.x[p]), this.Y(this.net.g.y[p])); ctx.lineTo(this.X(this.net.g.x[u]), this.Y(this.net.g.y[u])); }
     ctx.stroke();
   };
+  MapView.prototype._link = function (ctx, p, u) {          // adds the link p-u to the current path
+    var e = edgeBetween(this.net, p, u), g = this.net.g;
+    if (e >= 0) this.trace(ctx, e); else { ctx.moveTo(this.X(g.x[p]), this.Y(g.y[p])); ctx.lineTo(this.X(g.x[u]), this.Y(g.y[u])); }
+  };
+  // many links in one stroke: list[from..to) are vertices, parentOf[v] the other end of each link
+  MapView.prototype.paintLinks = function (ctx, parentOf, list, from, to, color, width) {
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath();
+    for (var i = from; i < to; i++) if (parentOf[list[i]] >= 0) this._link(ctx, parentOf[list[i]], list[i]);
+    ctx.stroke();
+  };
   MapView.prototype.dot = function (ctx, u, r, color) { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(this.X(this.net.g.x[u]), this.Y(this.net.g.y[u]), r, 0, 6.2832); ctx.fill(); };
   MapView.prototype.pathPoints = function (path) {         // screen polyline of a vertex path, following road geometry
     var pts = [], net = this.net, g = net.g, i, j;
+    pts.stops = [0];                                         // index in pts of every vertex of the path
     for (i = 0; i + 1 < path.length; i++) {
       var e = edgeBetween(net, path[i], path[i + 1]);
-      if (e < 0) { pts.push([this.X(g.x[path[i]]), this.Y(g.y[path[i]])], [this.X(g.x[path[i + 1]]), this.Y(g.y[path[i + 1]])]); continue; }
+      if (e < 0) { pts.push([this.X(g.x[path[i]]), this.Y(g.y[path[i]])], [this.X(g.x[path[i + 1]]), this.Y(g.y[path[i + 1]])]); pts.stops.push(pts.length - 1); continue; }
       var a = net.goff[e], b = net.goff[e + 1], fwd = g.eu[e] === path[i];
       if (fwd) for (j = a; j < b; j++) pts.push([this.X(net.gxy[2 * j]), this.Y(net.gxy[2 * j + 1])]);
       else for (j = b - 1; j >= a; j--) pts.push([this.X(net.gxy[2 * j]), this.Y(net.gxy[2 * j + 1])]);
+      pts.stops.push(pts.length - 1);
     }
     return pts;
   };
-  MapView.prototype.drawRoute = function (pts, frac) {     // frac in [0,1]: how much of the route is drawn
+  // frac in [0,1]: how much of the route is drawn. Returns the point the drawn part ends at.
+  MapView.prototype.drawRoute = function (pts, frac) {
     var ctx = this.top, total = 0, i, len = [];
+    if (pts.length < 2) return pts[0] || null;
     for (i = 1; i < pts.length; i++) { len.push(Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); total += len[i - 1]; }
-    var want = total * Math.max(0, Math.min(1, frac)), self = this;
-    function stroke(color, width) {
-      var left = want; ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
-      for (var k = 1; k < pts.length && left > 0; k++) {
-        if (len[k - 1] <= left) { ctx.lineTo(pts[k][0], pts[k][1]); left -= len[k - 1]; }
-        else { var t = left / len[k - 1]; ctx.lineTo(pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * t, pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * t); left = 0; }
-      }
-      ctx.stroke();
+    var left = total * Math.max(0, Math.min(1, frac)), k = 1, head = pts[0];
+    for (; k < pts.length && left > 0; k++) {
+      if (len[k - 1] <= left) { head = pts[k]; left -= len[k - 1]; }
+      else { var t = left / len[k - 1]; head = [pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * t, pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * t]; left = 0; break; }
     }
-    if (pts.length < 2) return;
-    stroke(THEME.sheet, self.lineW(6.5)); stroke(THEME.route, self.lineW(3.2));
+    function stroke(color, width) {
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+      for (var q = 1; q < k; q++) ctx.lineTo(pts[q][0], pts[q][1]);
+      ctx.lineTo(head[0], head[1]); ctx.stroke();
+    }
+    stroke(THEME.sheet, this.lineW(6.5)); stroke(THEME.route, this.lineW(3.2));
+    return head;
+  };
+  // the vehicle at the head of a route that is still being drawn: the same ring as the destination pin
+  MapView.prototype.drawHead = function (pt) {
+    if (!pt) return;
+    var ctx = this.top;
+    ctx.beginPath(); ctx.arc(pt[0], pt[1], this.lineW(5), 0, 6.2832);
+    ctx.fillStyle = THEME.sheet; ctx.fill(); ctx.strokeStyle = THEME.route; ctx.lineWidth = this.lineW(3.2); ctx.stroke();
   };
   MapView.prototype.pick = function (clientX, clientY) {   // nearest vertex to a pointer position
     var r = this.el.getBoundingClientRect(), x = (clientX - r.left - this.ox) / this.s, y = (clientY - r.top - this.oy) / this.s, g = this.net.g, best = 0, bd = Infinity;
@@ -175,11 +200,13 @@
   MapView.prototype.edgeMid = function (e) { var net = this.net, j = (net.goff[e] + net.goff[e + 1] - 1) >> 1; return [(net.gxy[2 * j] + net.gxy[2 * j + 2]) / 2, (net.gxy[2 * j + 1] + net.gxy[2 * j + 3]) / 2]; };
   MapView.prototype._place = function (p) { p.el.style.left = this.X(p.x) + 'px'; p.el.style.top = this.Y(p.y) + 'px'; p.el.classList.toggle('pin--left', this.X(p.x) > this.w * 0.62); };
   MapView.prototype.pin = function (id, x, y, kind, label) {
-    var p = this.pins[id];
+    var p = this.pins[id], fresh = !p || p.x !== x || p.y !== y;
     if (!p) { p = this.pins[id] = { el: document.createElement('div') }; this.el.appendChild(p.el); }
     p.x = x; p.y = y; p.el.className = 'pin pin--' + kind; p.el.innerHTML = '<i></i>' + (label ? '<b></b>' : '');
     if (label) p.el.querySelector('b').textContent = label;
     this._place(p);
+    // a pin that is new or has moved drops onto the map (css: .pin--drop); landmarks stay put
+    if (fresh && kind !== 'lm') { void p.el.offsetWidth; p.el.classList.add('pin--drop'); }
   };
   MapView.prototype.pinNode = function (id, u, kind, label) { this.pin(id, this.net.g.x[u], this.net.g.y[u], kind, label); };
   MapView.prototype.unpin = function (id) { if (this.pins[id]) { this.pins[id].el.remove(); delete this.pins[id]; } };
@@ -207,6 +234,20 @@
   // paints settle steps [from, to) of a trace on the search layer
   MapView.prototype.paintTrace = function (tr, from, to) {
     var ctx = this.ink, net = this.net, w = this.lineW(tr.chords ? 1.5 : (net.roads ? 2.3 : 1.1));
+    to = Math.min(to, tr.order.length);
+    if (net.roads && !tr.chords) {            // street network: one stroke per colour, so that dragging the timeline back can repaint thousands of links in a frame
+      var G = this._groups || (this._groups = [[], [], [], [], [], [], [], [], []]), k, j, c;
+      for (k = 0; k < 9; k++) G[k].length = 0;
+      for (j = from; j < to; j++) { if (tr.par[j] < 0) continue; c = Math.min(5, Math.floor(tr.dk[j] / tr.band)); G[tr.side && tr.side[j] === 1 ? 6 + Math.min(2, c >> 1) : c].push(j); }
+      ctx.lineWidth = w;
+      for (k = 0; k < 9; k++) {
+        if (!G[k].length) continue;
+        ctx.strokeStyle = k < 6 ? THEME.tint[k] : THEME.amber[k - 6]; ctx.beginPath();
+        for (j = 0; j < G[k].length; j++) this._link(ctx, tr.par[G[k][j]], tr.order[G[k][j]]);
+        ctx.stroke();
+      }
+      return;
+    }
     ctx.globalAlpha = net.roads || tr.chords ? 1 : 0.6;
     for (var i = from; i < to; i++) {
       var u = tr.order[i], p = tr.par[i], b = Math.min(5, Math.floor(tr.dk[i] / tr.band));
@@ -214,6 +255,25 @@
       if (p >= 0) this.paintLink(ctx, p, u, tr.chords ? (tr.side[i] === 1 ? THEME.amber[2] : THEME.tint[4]) : color, w, tr.chords && chIsShortcut(net, p, u));
       if (tr.chords) this.dot(ctx, u, this.lineW(2.4), tr.side[i] === 1 ? THEME.counter : THEME.tint[5]);
       else if (!net.roads) this.dot(ctx, u, this.lineW(1.7), color);
+    }
+    ctx.globalAlpha = 1;
+  };
+
+  // The moving front: what was settled in the last moments, drawn on the top layer in full ink and fading out,
+  // so the eye follows a wave instead of colour filling in. marks = [[time, settled count], ...] of recent frames.
+  MapView.prototype.paintFront = function (tr, marks, now, life) {
+    var ctx = this.top, net = this.net, g = net.g, dots = tr.chords || !net.roads, r = this.lineW(dots ? 3 : 0), k, i;
+    ctx.strokeStyle = ctx.fillStyle = THEME.ink; ctx.lineWidth = this.lineW(2.5);
+    for (k = 1; k < marks.length; k++) {
+      var a = 1 - (now - marks[k][0]) / life;
+      if (a <= 0 || marks[k][1] <= marks[k - 1][1]) continue;
+      ctx.globalAlpha = 0.9 * a * a * a; ctx.beginPath();        // cubic fall-off: a thin dark edge with a short tail
+      for (i = marks[k - 1][1]; i < marks[k][1]; i++) {
+        var u = tr.order[i];
+        if (dots) { var x = this.X(g.x[u]), y = this.Y(g.y[u]); ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 6.2832); }
+        else if (tr.par[i] >= 0) this._link(ctx, tr.par[i], u);
+      }
+      if (dots) ctx.fill(); else ctx.stroke();
     }
     ctx.globalAlpha = 1;
   };

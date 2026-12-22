@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shortest paths in network systems</title>
 <meta name="description" content="Diploma thesis, Astana IT University: development and analysis of algorithms for finding shortest paths in network systems. Live algorithms on the street network of Astana and the measured results.">
-<link rel="stylesheet" href="css/style.css?v=5">
+<link rel="stylesheet" href="css/style.css?v=9">
 </head>
 <body>
 <a class="skip" href="#race">Skip to the demonstrations</a>
@@ -52,7 +52,7 @@
       <div class="facts">
         <div><strong>10</strong><span>single-source algorithm variants</span></div>
         <div><strong>5</strong><span>point-to-point techniques</span></div>
-        <div><strong data-v="checks">20,900</strong><span>cross-checks, zero failures</span></div>
+        <div><strong data-v="checks">24,960</strong><span>cross-checks, zero failures</span></div>
         <div><strong data-v="refs">81</strong><span>cited sources</span></div>
       </div>
     </div>
@@ -68,7 +68,7 @@
       </div>
       <div class="map map--hero" id="hero-map" role="img" aria-label="Map of Astana. Dijkstra's algorithm spreads from the start; streets are tinted by driving time; the shortest route is drawn in magenta."></div>
       <figcaption class="sheet__foot">
-        <span class="readout" id="hero-readout" aria-live="polite">Computing travel times from Astana IT University…</span>
+        <span class="readout" id="hero-readout">Computing travel times from Astana IT University…</span>
         <span class="legend" aria-label="Legend: minutes of driving from the start">
           <span>min</span>
           <span>
@@ -90,7 +90,7 @@
         <h2>Five algorithms, one trip</h2>
       </div>
       <div>
-        <p>All five find the same route. They differ in how much of the network they must examine first. Every panel advances at the same pace, one settled vertex at a time, so the algorithm that looks at less finishes sooner.</p>
+        <p>All five find the same route. They differ in how much of the network they must examine first. Every panel advances at the same pace, one settled vertex at a time, so the algorithm that looks at less finishes sooner. Pause the timeline and drag it to compare the five searches at any step.</p>
       </div>
     </div>
 
@@ -104,6 +104,15 @@
         <button type="button" id="race-net-astana" aria-pressed="true">Astana streets</button>
         <button type="button" id="race-net-small" aria-pressed="false">Small-world graph</button>
       </span>
+    </div>
+    <div class="scrub">
+      <button class="btn" type="button" id="race-play" disabled>Pause</button>
+      <div class="scrub__track">
+        <input type="range" id="race-scrub" min="0" max="100" step="1" value="0" disabled aria-label="Timeline of the race, in settled vertices" aria-describedby="race-scrub-keys">
+        <div class="scrub__marks" id="race-marks" aria-hidden="true"></div>
+      </div>
+      <output class="num" id="race-step" for="race-scrub">Step 0</output>
+      <span class="sr" id="race-scrub-keys">Arrow keys move one hundredth of the race, with Shift one vertex; Page Up and Page Down move a tenth.</span>
     </div>
 
     <div class="race" id="race-grid">
@@ -137,7 +146,7 @@
         <div class="map"></div>
         <div class="sheet__foot"><span class="verdict">&nbsp;</span><span class="num time"></span></div>
       </article>
-      <aside class="sheet board" aria-live="polite">
+      <aside class="sheet board">
         <h3>Vertices examined</h3>
         <div id="race-board"></div>
         <p id="race-note">On the thesis benchmark, the road network of Florida with 1.07 million vertices, a contraction hierarchy scans <strong data-v="flaChScan">253</strong> vertices where Dijkstra scans <strong data-v="flaDijScan">526,785</strong>. The query is <strong data-v="flaChSpeed">3,300</strong> times faster.</p>
@@ -159,6 +168,32 @@
         <p>Dijkstra's algorithm keeps the vertices it has reached but not finished in a priority queue. How large that queue becomes depends on the shape of the network, and that decides which data structure is fastest.</p>
       </div>
     </div>
+
+    <figure class="sheet relax" id="relax">
+      <div class="sheet__head"><b>How relaxation works</b><span>Dijkstra's algorithm on eight crossings. The numbers on the roads are minutes.</span></div>
+      <div class="relax__body">
+        <div class="relax__graph" id="relax-graph"></div>
+        <div class="relax__side">
+          <p class="relax__law">Every step applies one rule to one road <span class="num">u–v</span> of length <span class="num">w</span>: &nbsp;<span class="num">d(v) = min( d(v), d(u) + w )</span></p>
+          <p class="relax__rule num" id="relax-rule">d(S) = 0</p>
+          <p class="relax__say" id="relax-say" aria-live="polite">The start S gets the label 0 and enters the queue. All other labels are ∞: no way to them is known yet.</p>
+        </div>
+      </div>
+      <dl class="relax__strip">
+        <div class="k-fin"><dt>Final</dt><dd id="relax-done"></dd></div>
+        <div class="k-cur"><dt>Being scanned</dt><dd id="relax-cur"></dd></div>
+        <div class="k-q"><dt>Queue, smallest first</dt><dd id="relax-queue"></dd></div>
+      </dl>
+      <figcaption class="sheet__foot">
+        <span class="num" id="relax-count">Step 0 of 22</span>
+        <span class="relax__ctl">
+          <button class="btn" type="button" id="relax-back" disabled>Back</button>
+          <button class="btn" type="button" id="relax-step">Step</button>
+          <button class="btn btn--go" type="button" id="relax-play">Play</button>
+          <button class="btn" type="button" id="relax-reset">Reset</button>
+        </span>
+      </figcaption>
+    </figure>
 
     <div class="toolbar">
       <button class="btn btn--go" type="button" id="front-play">Run both</button>
@@ -188,7 +223,7 @@
     <div class="panelrow">
       <div class="prose">
         <p>On a street network the frontier is a thin ring. In the thesis experiments the queue on the Florida road network never held more than <b data-v="flaPeak">1,028</b> of 1.07 million vertices. A queue that small stays in the processor cache, so the plain binary heap is as fast as anything.</p>
-        <p>In a small-world network almost everything is a few hops away, and the queue swells to <b data-v="gnmPeakPct">62</b> per cent of all vertices. Now queues that avoid comparisons win: the radix heap is <b data-v="gnmRadix">2.8</b> times faster than the binary heap, and even Bellman-Ford, which uses no queue at all, overtakes it.</p>
+        <p>In a small-world network almost everything is a few hops away, and the queue swells to <b data-v="gnmPeakPct">62</b> per cent of all vertices. Now queues that avoid comparisons win: the radix heap is <b data-v="gnmRadix">2.8</b> times faster than the binary heap, and even Bellman-Ford, which uses no queue at all, stays close to it.</p>
         <p class="callout"><b>Finding 1.</b> No priority queue is best everywhere. The ranking on road networks is the reverse of the ranking on small-world networks; only the radix heap is close to the best on both.</p>
       </div>
       <figure>
@@ -221,7 +256,7 @@
         <div class="sheet__head"><b>Shortest path tree from Astana IT University</b><span>Click any street to close it</span></div>
         <div class="map map--hero" id="fail-map"></div>
         <figcaption class="sheet__foot">
-          <span class="readout" id="fail-readout" aria-live="polite">Every street is tinted by its driving time from the root.</span>
+          <span class="readout" id="fail-readout">Every street is tinted by its driving time from the root.</span>
           <span>
             <button class="btn btn--go" type="button" id="fail-random">Close a random tree link</button>
             <button class="btn" type="button" id="fail-reset">Reopen all</button>
@@ -235,7 +270,7 @@
           <li>Run Dijkstra's algorithm inside the subtree only.</li>
         </ol>
         <div class="stat"><strong id="fail-share">0</strong><span id="fail-share-cap">vertices repaired in this demo so far</span></div>
-        <div class="stat"><strong><span data-v="dynLo">660</span>&ndash;<span data-v="dynHi">94,000</span>&times;</strong><span>faster than recomputation on average, measured in the thesis on eight networks with up to 1.07 million vertices</span></div>
+        <div class="stat"><strong><span data-v="dynLo">440</span>&ndash;<span data-v="dynHi">100,000</span>&times;</strong><span>faster than recomputation on average (3,000 failures per network, nine networks with up to 1.7 million vertices). The worst case costs as much as a recomputation</span></div>
         <p class="theorem"><b>Theorem 2.1.</b> After the repair every vertex carries its exact distance under the new weights, and the parent pointers form a shortest path tree. The running time depends on the size of the subtree, not on the size of the network.</p>
       </div>
     </div>
@@ -251,7 +286,7 @@
         <h2>What the experiments show</h2>
       </div>
       <div>
-        <p>Four road networks of the 9th DIMACS Implementation Challenge and four synthetic models of communication networks, each with about a million vertices. Every number below is read from the raw records of the experiments.</p>
+        <p>Four road networks of the 9th DIMACS Implementation Challenge, four synthetic models with about a million vertices each, and two measured topologies of the Internet. Every number below is read from the raw records of the experiments.</p>
       </div>
     </div>
 
@@ -259,7 +294,7 @@
       <div>
         <p class="big"><span data-v="chHi">10,000</span>&times;</p>
         <h3>Preprocessing pays off on roads, and only there</h3>
-        <p>On road networks a contraction hierarchy answers a random query <span data-v="chLo">720</span> to <span data-v="chHi">10,000</span> times faster than Dijkstra. On random and scale-free graphs its preprocessing takes minutes for 16,000 vertices and did not finish for 262,144.</p>
+        <p>On road networks a contraction hierarchy answers a random query <span data-v="chLo">760</span> to <span data-v="chHi">10,000</span> times faster than Dijkstra. On random, scale-free and measured Internet graphs our implementation could not build the hierarchy within its time limit.</p>
       </div>
       <figure class="chart"><div id="chart-p2p"></div><figcaption>Speed-up over Dijkstra, mean of 1,000 random queries, logarithmic scale. No mark where preprocessing did not finish. Thesis, Table 3.3.</figcaption></figure>
     </div>
@@ -275,11 +310,11 @@
 
     <div class="finding">
       <div>
-        <p class="big"><span data-v="dynHi">94,000</span>&times;</p>
+        <p class="big"><span data-v="dynHi">100,000</span>&times;</p>
         <h3>The cheapest computation is the one avoided</h3>
-        <p>After a tree link fails, the repair touches a few vertices in a small-world network and a few hundred in a road network. The expected size of the affected region equals the mean hop depth of the tree.</p>
+        <p>After a tree link fails, the expected number of labels to recompute equals the mean depth of the tree: about a dozen on the Internet topology, a few hundred on a road network. The distribution has a heavy tail, so a first experiment with 150 failures overstated the gain; these figures come from 3,000 failures per network and an exact count over all tree links.</p>
       </div>
-      <figure class="chart"><div id="chart-dyn"></div><figcaption>Mean speed-up of the incremental repair over full recomputation, 150 failures of tree links per network, logarithmic scale. Thesis, Table 3.5.</figcaption></figure>
+      <figure class="chart"><div id="chart-dyn"></div><figcaption>Mean speed-up of the repair over recomputation with the same queue, 3,000 failures of tree links per network, with 95% bootstrap intervals (black lines); logarithmic scale. Thesis, Table 3.6.</figcaption></figure>
     </div>
 
     <div class="finding">
@@ -291,7 +326,8 @@
         <table class="advice">
           <thead><tr><th>Situation</th><th>Use</th><th>Because</th></tr></thead>
           <tbody>
-            <tr><td>Routing table of one router, integer link costs</td><td>Dijkstra with a radix heap</td><td>Within 10% of the best on roads, <span data-v="gnmRadix">2.8</span>&times; faster than a binary heap on small-world networks</td></tr>
+            <tr><td>Routing table of one router, small area</td><td>Dijkstra with a binary heap</td><td>At a few thousand vertices no queue is faster; a run takes a fraction of a millisecond</td></tr>
+            <tr><td>Single-source computation on a large network, integer costs</td><td>Dijkstra with a radix heap</td><td>Within 10% of the best on roads, <span data-v="gnmRadix">2.8</span>&times; faster than a binary heap on small-world networks</td></tr>
             <tr><td>Few distinct link costs (hop count, cost classes)</td><td>Dial's bucket algorithm</td><td>Fastest for small weights, unusable for large ones</td></tr>
             <tr><td>Small-diameter network, no priority queue available</td><td>SPFA with the small-label-first rule</td><td>Competitive on small-world networks, 3&ndash;13&times; slower on roads</td></tr>
             <tr><td>Many requests between far-apart points of a static, road-like network</td><td>Contraction hierarchies</td><td>Hundreds to thousands of times faster after seconds of preprocessing</td></tr>
@@ -318,7 +354,7 @@
       <div>
         <h3>Verification</h3>
         <ul>
-          <li><b data-v="checks">20,900</b> randomised cross-checks between the implementations, all passing.</li>
+          <li><b data-v="checks">24,960</b> randomised cross-checks between the implementations, all passing.</li>
           <li>Every measured run carries a flag saying whether it agrees with the reference. Disagreements in all experiments: zero.</li>
           <li>Operation counts (settled vertices, relaxed arcs) are reported next to times, because they do not depend on the machine.</li>
           <li>The algorithms on this page are a JavaScript port, checked against each other on <span data-v="siteChecks">1,900</span> random queries and updates when the map data is built.</li>
@@ -332,9 +368,10 @@
       <div>
         <h3>Limits</h3>
         <ul>
-          <li>Timings come from one laptop. Ratios may shift on other hardware; counts and distances will not.</li>
-          <li>Communication networks are represented by synthetic models, not by measured ISP topologies.</li>
-          <li>ALT and contraction hierarchies are implemented for undirected networks and return distances.</li>
+          <li>Timings come from one laptop; repeated runs differed by up to about 30%, so differences of a few per cent mean nothing. Counts and distances are exact.</li>
+          <li>The measured Internet topologies carry random link costs, not engineered ones, and all networks are far larger than one routing area.</li>
+          <li>The contraction hierarchy is not tuned; its failure outside road networks shows a lack of robustness, not impossibility.</li>
+          <li>Link costs are symmetric and the dynamic tree keeps one parent per vertex: no per-direction costs, no equal-cost multipath.</li>
           <li>Only single-link events are studied for the dynamic tree, not batches.</li>
           <li>The 2025 algorithm of Duan et al. that beats Dijkstra's bound is reviewed, not implemented.</li>
         </ul>
@@ -388,14 +425,15 @@
 </footer>
 
 <div class="tip" id="tip" role="status"></div>
+<p class="sr" id="sr-status" role="status" aria-live="polite"></p>
 
-<script src="data/site.js?v=5"></script>
-<script src="data/astana.js?v=5"></script>
-<script src="data/smallworld.js?v=5"></script>
-<script src="data/results.js?v=5"></script>
-<script src="data/refs.js?v=5"></script>
-<script src="js/engine.js?v=5"></script>
-<script src="js/map.js?v=5"></script>
-<script src="js/app.js?v=5"></script>
+<script src="data/site.js?v=9"></script>
+<script src="data/astana.js?v=9"></script>
+<script src="data/smallworld.js?v=9"></script>
+<script src="data/results.js?v=9"></script>
+<script src="data/refs.js?v=9"></script>
+<script src="js/engine.js?v=9"></script>
+<script src="js/map.js?v=9"></script>
+<script src="js/app.js?v=9"></script>
 </body>
 </html>

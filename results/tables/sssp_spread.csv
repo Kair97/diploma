@@ -1,0 +1,91 @@
+graph,algorithm,runs,min_ms,median_ms,max_ms
+NY-d,"Dijkstra, binary heap",10,13.54,14.30,16.18
+NY-d,"Dijkstra, 4-ary heap",10,20.71,22.12,22.54
+NY-d,"Dijkstra, 8-ary heap",10,19.81,20.51,21.25
+NY-d,"Dijkstra, pairing heap",10,26.17,27.52,28.94
+NY-d,"Dijkstra, lazy binary heap",10,12.15,12.88,14.24
+NY-d,"Dijkstra, radix heap",10,13.43,13.75,14.50
+NY-d,Dial (buckets),10,19.79,21.65,23.85
+NY-d,SPFA + SLF,10,37.79,47.55,76.03
+NY-d,SPFA (FIFO),10,178.92,267.90,504.50
+NY-d,Bellman-Ford,10,493.03,654.71,1079.33
+BAY-d,"Dijkstra, binary heap",10,15.65,16.15,18.00
+BAY-d,"Dijkstra, 4-ary heap",10,24.34,25.13,26.12
+BAY-d,"Dijkstra, 8-ary heap",10,22.80,23.47,25.27
+BAY-d,"Dijkstra, pairing heap",10,29.78,31.19,33.99
+BAY-d,"Dijkstra, lazy binary heap",10,14.69,15.26,16.84
+BAY-d,"Dijkstra, radix heap",10,14.94,15.79,16.59
+BAY-d,Dial (buckets),10,31.53,34.10,38.30
+BAY-d,SPFA + SLF,10,79.19,109.87,172.75
+BAY-d,SPFA (FIFO),10,348.51,477.65,693.70
+BAY-d,Bellman-Ford,10,780.40,1264.71,2067.12
+COL-d,"Dijkstra, binary heap",10,22.61,23.40,25.09
+COL-d,"Dijkstra, 4-ary heap",10,34.69,34.91,36.47
+COL-d,"Dijkstra, 8-ary heap",10,32.41,33.25,34.94
+COL-d,"Dijkstra, pairing heap",10,42.17,43.08,44.21
+COL-d,"Dijkstra, lazy binary heap",10,22.14,22.81,23.99
+COL-d,"Dijkstra, radix heap",10,20.98,21.63,22.02
+COL-d,Dial (buckets),10,61.34,67.83,70.66
+COL-d,SPFA + SLF,10,110.42,142.87,246.70
+COL-d,SPFA (FIFO),10,658.72,1046.79,1359.63
+COL-d,Bellman-Ford,10,1744.14,2358.01,2709.21
+FLA-d,"Dijkstra, binary heap",10,57.63,60.12,62.52
+FLA-d,"Dijkstra, 4-ary heap",10,84.15,90.17,94.60
+FLA-d,"Dijkstra, 8-ary heap",10,79.56,84.89,93.17
+FLA-d,"Dijkstra, pairing heap",10,104.38,113.18,117.05
+FLA-d,"Dijkstra, lazy binary heap",10,53.42,56.86,59.50
+FLA-d,"Dijkstra, radix heap",10,54.61,57.06,63.20
+FLA-d,Dial (buckets),10,106.87,118.73,126.07
+FLA-d,SPFA + SLF,10,699.36,783.80,1088.25
+FLA-d,SPFA (FIFO),10,3387.86,4628.53,8020.20
+FLA-d,Bellman-Ford,10,7355.66,11789.43,14524.09
+GRID-1000x1000,"Dijkstra, binary heap",10,74.01,82.33,89.90
+GRID-1000x1000,"Dijkstra, 4-ary heap",10,106.70,115.33,125.00
+GRID-1000x1000,"Dijkstra, 8-ary heap",10,93.67,106.49,113.42
+GRID-1000x1000,"Dijkstra, pairing heap",10,155.68,182.82,197.25
+GRID-1000x1000,"Dijkstra, lazy binary heap",10,64.07,73.86,81.69
+GRID-1000x1000,"Dijkstra, radix heap",10,47.87,52.56,55.71
+GRID-1000x1000,Dial (buckets),10,36.91,40.32,42.39
+GRID-1000x1000,SPFA + SLF,10,120.66,140.43,181.60
+GRID-1000x1000,SPFA (FIFO),10,439.48,599.06,891.01
+GRID-1000x1000,Bellman-Ford,10,2982.07,5807.87,10709.02
+GNM-1M,"Dijkstra, binary heap",10,640.63,685.24,737.59
+GNM-1M,"Dijkstra, 4-ary heap",10,549.49,591.31,639.66
+GNM-1M,"Dijkstra, 8-ary heap",10,525.60,536.26,576.11
+GNM-1M,"Dijkstra, pairing heap",10,1216.46,1334.19,1405.80
+GNM-1M,"Dijkstra, lazy binary heap",10,691.43,710.97,765.12
+GNM-1M,"Dijkstra, radix heap",10,219.72,242.86,257.22
+GNM-1M,Dial (buckets),10,201.91,211.61,280.78
+GNM-1M,SPFA + SLF,10,376.24,400.94,432.75
+GNM-1M,SPFA (FIFO),10,550.67,601.66,825.14
+GNM-1M,Bellman-Ford,10,627.25,867.30,1327.56
+BA-1M,"Dijkstra, binary heap",10,577.33,630.61,746.36
+BA-1M,"Dijkstra, 4-ary heap",10,517.24,529.83,561.72
+BA-1M,"Dijkstra, 8-ary heap",10,509.36,557.36,594.99
+BA-1M,"Dijkstra, pairing heap",10,1264.95,1320.55,1412.98
+BA-1M,"Dijkstra, lazy binary heap",10,660.33,713.95,746.99
+BA-1M,"Dijkstra, radix heap",10,205.95,215.65,233.26
+BA-1M,Dial (buckets),10,193.55,204.58,214.92
+BA-1M,SPFA + SLF,10,361.94,405.05,460.55
+BA-1M,SPFA (FIFO),10,580.57,739.28,1455.74
+BA-1M,Bellman-Ford,10,439.83,509.43,653.72
+RGG-1M,"Dijkstra, binary heap",10,352.73,369.85,397.73
+RGG-1M,"Dijkstra, 4-ary heap",10,371.17,372.73,399.31
+RGG-1M,"Dijkstra, 8-ary heap",10,357.52,372.71,383.25
+RGG-1M,"Dijkstra, pairing heap",10,493.35,536.31,641.13
+RGG-1M,"Dijkstra, lazy binary heap",10,225.05,243.13,261.71
+RGG-1M,"Dijkstra, radix heap",10,223.80,235.35,249.19
+RGG-1M,Dial (buckets),10,211.36,218.10,228.99
+RGG-1M,SPFA + SLF,10,173.43,191.26,244.06
+RGG-1M,SPFA (FIFO),10,586.34,694.16,1116.79
+RGG-1M,Bellman-Ford,10,9464.25,12702.98,32541.02
+SKITTER,"Dijkstra, binary heap",10,958.28,1089.14,1297.28
+SKITTER,"Dijkstra, 4-ary heap",10,792.92,907.21,1001.96
+SKITTER,"Dijkstra, 8-ary heap",10,768.73,796.17,839.71
+SKITTER,"Dijkstra, pairing heap",10,1742.39,1858.18,2366.31
+SKITTER,"Dijkstra, lazy binary heap",10,1339.71,1445.87,1720.08
+SKITTER,"Dijkstra, radix heap",10,369.38,383.58,461.07
+SKITTER,Dial (buckets),10,308.34,334.10,484.38
+SKITTER,SPFA + SLF,10,479.33,576.92,802.06
+SKITTER,SPFA (FIFO),10,679.41,910.40,1198.68
+SKITTER,Bellman-Ford,10,645.64,860.79,987.20

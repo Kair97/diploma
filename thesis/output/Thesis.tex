@@ -41,9 +41,9 @@ Astana, 2027\par
 \chapter*{Abstract}\addcontentsline{toc}{chapter}{Abstract}
 The shortest path problem is the computational core of routing in network systems: link-state protocols such as OSPF and IS-IS, software-defined network controllers and navigation services all repeatedly compute shortest paths on graphs that range from hundreds to millions of vertices. The aim of this thesis is to develop a unified experimental framework of shortest path algorithms and to determine, by analysis and controlled experiment, which algorithms should be used for which class of network and which type of query.
 
-The work covers three problem settings. For the single-source problem ten algorithm variants were implemented in C++17: Dijkstra's algorithm with six priority queues (binary, 4-ary and 8-ary heaps, pairing heap, lazy binary heap, radix heap), Dial's bucket algorithm, the Bellman-Ford algorithm and two queue-based label-correcting methods. For point-to-point queries the thesis implements bidirectional search, A* search, the landmark-based ALT algorithm and contraction hierarchies. For networks whose link costs change, an incremental algorithm that repairs the shortest path tree after a link failure, recovery or cost change was developed and its correctness was proved. All implementations are cross-validated against each other on 20,900 randomised checks.
+The work covers three problem settings. For the single-source problem ten algorithm variants were implemented in C++17: Dijkstra's algorithm with six priority queues (binary, 4-ary and 8-ary heaps, pairing heap, lazy binary heap, radix heap), Dial's bucket algorithm, the Bellman-Ford algorithm and two queue-based label-correcting methods. For point-to-point queries the thesis implements bidirectional search, A* search, the landmark-based ALT algorithm and contraction hierarchies. For networks whose link costs change, an incremental algorithm that repairs the shortest path tree after a link failure, recovery or cost change was implemented, its correctness was proved for cost increases and decreases, and its expected cost was characterised exactly. All implementations are cross-validated against each other on 24,960 randomised checks.
 
-Experiments on four road networks of the 9th DIMACS Implementation Challenge (up to 1.07 million vertices) and on grid, random, scale-free and geometric topologies with up to 4.2 million vertices show that the structure of the network matters more than its size. On road networks a plain binary heap is as fast as any other queue, whereas on small-world networks a radix heap is 2.8 times faster and even label-correcting algorithms overtake Dijkstra's algorithm with comparison-based heaps. Contraction hierarchies answer random queries on road networks 720 to 10,000 times faster than Dijkstra's algorithm after a few seconds of preprocessing, but their preprocessing becomes impractical on random and scale-free topologies. The incremental algorithm repairs the shortest path tree after the failure of a tree link on average 660 to 94,000 times faster than recomputation, because only the subtree below the failed link has to be recomputed.
+Experiments on four road networks of the 9th DIMACS Implementation Challenge, on grid, random, scale-free and geometric models with up to 4.2 million vertices and on two measured Internet topologies show that the structure of the network decides which algorithm wins. On road networks no queue is measurably faster than a plain binary heap; on networks of small diameter, including a measured router-level map of the Internet, a radix heap is about three times faster and label-correcting algorithms overtake Dijkstra's algorithm with comparison-based heaps. Contraction hierarchies answer random queries on road networks 760 to 10,000 times faster than Dijkstra's algorithm, but could not be built in reasonable time on random, scale-free and Internet topologies. After the failure of a tree link the expected number of labels to recompute equals the mean depth of the tree, less than 0.2 per cent of every network studied, and the mean repair was 440 to 100,000 times faster than recomputation, while the worst case remains as expensive as a recomputation.
 
 The results are summarised as practical recommendations for choosing a shortest path algorithm in a network system. The framework, the measurement scripts and all raw data are provided so that every number in the thesis can be reproduced.
 
@@ -54,7 +54,7 @@ The results are summarised as practical recommendations for choosing a shortest 
 \chapter*{Introduction}\addcontentsline{toc}{chapter}{Introduction}
 \textbf{Relevance of the topic.} A network system -- a computer network, a transport network, a power grid -- is naturally modelled as a weighted graph, and the most frequent question asked about such a graph is how to get from one vertex to another at minimum cost. Interior gateway protocols of the Internet are built directly on this question: every OSPF and IS-IS router stores the topology of its area and runs Dijkstra's algorithm to obtain its routing table \cite{moy1998,callon1990}, while distance-vector protocols such as RIP execute a distributed form of the Bellman-Ford algorithm \cite{malkin1998}. The same computation is performed by the controller of a software-defined network for every flow it installs \cite{kreutz2015} and by route planning services that answer queries on continental road networks in microseconds \cite{bast2016}.
 
-Although the problem is almost seventy years old \cite{schrijver2012}, it remains an active research area. In 2025 Duan et al. presented the first algorithm that is asymptotically faster than Dijkstra's algorithm on sparse directed graphs \cite{duan2025}, and in 2024 Haeupler et al. proved in what precise sense Dijkstra's algorithm is nevertheless optimal \cite{haeupler2024}. At the same time the gap between asymptotic analysis and measured performance is wide: independent implementations of the new algorithm are several times slower than a binary-heap Dijkstra on graphs with millions of vertices \cite{castro2025,valko2025}, and experimental studies have repeatedly shown that simple, cache-friendly data structures outperform theoretically superior ones \cite{cherkassky1996,larkin2014}. For an engineer who must choose an algorithm for a concrete network system, the asymptotic bound alone is therefore not a sufficient guide. This motivates a study that combines theoretical analysis with reproducible measurement on networks of different structure.
+Although the problem is almost seventy years old \cite{schrijver2012}, it remains an active research area. In 2025 Duan et al. presented the first algorithm that is asymptotically faster than Dijkstra's algorithm on sparse directed graphs \cite{duan2025}, and in 2024 Haeupler et al. proved in what precise sense Dijkstra's algorithm is nevertheless optimal \cite{haeupler2024}. At the same time the gap between asymptotic analysis and measured performance is wide: independent implementations of the new algorithm are several times slower than a heap-based Dijkstra on graphs with millions of vertices \cite{castro2025,valko2025}, and experimental studies have repeatedly shown that simple, cache-friendly data structures outperform theoretically superior ones \cite{cherkassky1996,larkin2014}. For an engineer who must choose an algorithm for a concrete network system, the asymptotic bound alone is therefore not a sufficient guide. This motivates a study that combines theoretical analysis with reproducible measurement on networks of different structure.
 
 \textbf{Aim of the thesis.} To develop a unified, verified implementation of classical and modern shortest path algorithms and, on its basis, to analyse their efficiency on real and synthetic network topologies in three settings: single-source computation, point-to-point queries with preprocessing, and maintenance of the shortest path tree when the network changes.
 
@@ -63,18 +63,18 @@ Although the problem is almost seventy years old \cite{schrijver2012}, it remain
 \begin{enumerate}
   \item to review the theory of shortest path algorithms, from the classical methods to the results of 2022-2026, and their use in routing protocols;
   \item to design and implement an experimental framework containing the algorithms under study in one code base with common data structures and operation counters;
-  \item to develop an incremental algorithm for repairing a shortest path tree after a change of a link cost and to prove its correctness;
+  \item to implement an incremental algorithm for repairing a shortest path tree after a change of a link cost, to prove its correctness and to characterise its expected cost;
   \item to verify all implementations by mutual cross-checking on randomised inputs;
   \item to carry out computational experiments on real road networks and on synthetic topologies that model communication networks, and to analyse how the structure of the network, the range of the weights and the size of the network affect each algorithm;
   \item to formulate practical recommendations for selecting an algorithm for a given network system.
 \end{enumerate}
 \textbf{Object and subject of research.} The object of research is the process of computing shortest paths in network systems represented by weighted graphs. The subject of research is the set of algorithms and data structures for this computation and the dependence of their running time, memory and search space on the properties of the network.
 
-\textbf{Research hypotheses.} (H1) For networks with non-negative integer link costs the choice of the priority queue changes the running time of Dijkstra's algorithm by a factor comparable to the difference between algorithm families, and the ranking of the queues depends on the structure of the network. (H2) The benefit of preprocessing-based point-to-point techniques is determined by the structure of the network: it reaches orders of magnitude on road-like networks but is not transferable to small-world topologies. (H3) After a change of a single link, repairing the shortest path tree requires the examination of only a small fraction of the network on average and is therefore substantially faster than recomputation, which is what a link-state router needs.
+\textbf{Research hypotheses.} (H1) For networks with non-negative integer link costs the choice of the priority queue changes the running time of Dijkstra's algorithm by a factor comparable to the difference between algorithm families, and the ranking of the queues depends on the structure of the network. (H2) The benefit of preprocessing-based point-to-point techniques is determined by the structure of the network: it reaches orders of magnitude on road-like networks but is not transferable to small-world topologies. (H3) After a change of a single link, repairing the shortest path tree requires the examination of only a small fraction of the network on average and is therefore substantially faster than recomputation.
 
 \textbf{Research methods.} The thesis follows the methodology of algorithm engineering -- the cycle of design, analysis, implementation and experiment \cite{sanders2009} -- and the established rules of experimental analysis of algorithms \cite{johnson2002,mcgeoch2012}: asymptotic analysis in the word-RAM and comparison models, proofs of correctness, implementation in C++17, measurement of wall-clock time together with machine-independent operation counts, and statistical summarisation over repeated randomised runs.
 
-\textbf{Scientific novelty and practical value.} The thesis does not claim a new asymptotic bound. Its contribution is (i) a compact open framework in which ten single-source algorithms, five point-to-point techniques and a dynamic shortest path tree share the same graph representation and are validated against each other; (ii) an experimental comparison that places the benchmark road networks of the 9th DIMACS Implementation Challenge \cite{demetrescu2009} next to synthetic models of communication networks under identical conditions, including an explicit negative result on the applicability of contraction hierarchies to scale-free topologies; (iii) a simple incremental repair algorithm for link-state routing with a proof of correctness and a measurement of its affected region; and (iv) a decision table that can be used directly when designing the routing component of a network system.
+\textbf{Scientific novelty and practical value.} The thesis does not claim a new asymptotic bound. Its contribution is (i) a compact open framework in which ten single-source algorithms, five point-to-point techniques and a dynamic shortest path tree share the same graph representation and are validated against each other; (ii) an experimental comparison that places the benchmark road networks of the 9th DIMACS Implementation Challenge \cite{demetrescu2009} next to synthetic models and measured topologies of communication networks under identical conditions, including the observation that contraction hierarchies, as implemented here, become impractical on random and scale-free topologies; (iii) for the subtree-repair scheme of incremental routing, a complete proof of correctness, an exact characterisation of the expected size of the repaired region and its measurement on every tree link; and (iv) a decision table that can be used directly when designing the routing component of a network system.
 
 \textbf{Structure of the thesis.} The thesis consists of an introduction, three chapters, a conclusion, a list of references and appendices. Chapter 1 gives the formal statement of the problem and reviews the literature. Chapter 2 describes the developed framework, the algorithms, the proof of correctness of the dynamic algorithm and the experimental methodology. Chapter 3 presents and discusses the results of the experiments. The conclusion summarises the findings, the limitations and the directions of further work.
 
@@ -97,7 +97,7 @@ Algorithms differ only in the order in which arcs are relaxed. \emph{Label-setti
 \section{Classical single-source algorithms and priority queues}\label{sec:classical}
 The label-correcting approach goes back to Ford \cite{ford1956}, Bellman \cite{bellman1958} and Moore \cite{moore1959}. The Bellman-Ford algorithm relaxes all arcs in rounds; after round $k$ all shortest paths with at most $k$ arcs are found, hence at most $n - 1$ rounds and $O(nm)$ time are needed. It tolerates negative weights and, because a round uses only local information, it can be executed as a distributed protocol. Moore's variant keeps the vertices whose label has changed in a first-in first-out queue; this method, popularly known as SPFA, has the same worst-case bound but usually performs far fewer relaxations. Further heuristics modify the queue discipline: Pape's deque rule \cite{pape1974} and the small-label-first (SLF) rule of Bertsekas \cite{bertsekas1993}, which inserts a vertex at the front of the queue when its label is smaller than the label of the current front vertex.
 
-Dijkstra's algorithm \cite{dijkstra1959} is the basic label-setting method for non-negative weights: it repeatedly selects the unscanned vertex with the smallest label and relaxes its outgoing arcs. The selected label is final, so every vertex is scanned once and every arc is relaxed once. The running time is determined by the priority queue that stores the labelled vertices, which must support $n$ \emph{insert}, $n$ \emph{delete-min} and up to $m$ \emph{decrease-key} operations. Table \ref{tab:complexity} lists the bounds for the structures that are relevant to this work. The binary heap \cite{williams1964} and its $d$-ary generalisation \cite{johnson1975} give $O((n + m) \log n)$; the Fibonacci heap of Fredman and Tarjan \cite{fredman1987} achieves $O(m + n \log n)$, which is optimal for any algorithm that outputs the vertices in sorted order of distance; the pairing heap \cite{fredman1986} was proposed as its practical counterpart. When the weights are integers bounded by $C$, sorting can be avoided: Dial's implementation \cite{dial1969} stores vertices in an array of $C + 1$ buckets, and the radix heap of Ahuja et al. \cite{ahuja1990} needs only $O(\log C)$ buckets. Thorup showed that on the word RAM the undirected problem with integer weights can even be solved in linear time \cite{thorup1999} and the directed one in $O(m + n \log \log n)$ \cite{thorup2004}, although these algorithms are considered impractical.
+Dijkstra's algorithm \cite{dijkstra1959} is the basic label-setting method for non-negative weights: it repeatedly selects the unscanned vertex with the smallest label and relaxes its outgoing arcs. The selected label is final, so every vertex is scanned once and every arc is relaxed once. The running time is determined by the priority queue that stores the labelled vertices, which must support $n$ \emph{insert}, $n$ \emph{delete-min} and up to $m$ \emph{decrease-key} operations. Table \ref{tab:complexity} lists the bounds for the structures that are relevant to this work. The binary heap \cite{williams1964} and its $d$-ary generalisation \cite{johnson1975} give $O((n + m) \log n)$; the Fibonacci heap of Fredman and Tarjan \cite{fredman1987} achieves $O(m + n \log n)$, which is optimal in the comparison model for any algorithm that outputs the vertices in sorted order of distance; the pairing heap \cite{fredman1986} was proposed as its practical counterpart. When the weights are integers bounded by $C$, sorting can be avoided: Dial's implementation \cite{dial1969} stores vertices in an array of $C + 1$ buckets, and the radix heap of Ahuja et al. \cite{ahuja1990} needs only $O(\log C)$ buckets. Thorup showed that on the word RAM the undirected problem with integer weights can even be solved in linear time \cite{thorup1999} and the directed one in $O(m + n \log \log n)$ \cite{thorup2004}, although these algorithms are considered impractical.
 
 \begin{table}[H]\centering\small
   \caption{Worst-case running time of single-source shortest path algorithms (non-negative weights unless stated)}\label{tab:complexity}
@@ -125,12 +125,12 @@ Experimental work has shown that these bounds predict practical performance poor
 \section{Recent theoretical progress}\label{sec:recent}
 For decades the bound $O(m + n \log n)$ was believed to be the end of the story for real-weighted graphs because Dijkstra's algorithm sorts the vertices by distance. Duan, Mao, Shu and Yin first broke this ``sorting barrier'' for undirected graphs with a randomised algorithm \cite{duan2023}, and in 2025 Duan et al. gave a deterministic $O(m \log^{2/3} n)$ algorithm for directed graphs in the comparison-addition model \cite{duan2025}; the bound has since been improved further \cite{duan2026}. The algorithm combines Dijkstra-like and Bellman-Ford-like steps in a recursive procedure that reduces the size of the frontier and thereby avoids maintaining a total order. Complementing this result, Haeupler et al. proved that Dijkstra's algorithm with a heap possessing the working-set property is \emph{universally optimal} for the problem of ordering the vertices by distance \cite{haeupler2024}. For graphs with negative weights, where Bellman-Ford's $O(nm)$ had stood since the 1950s, Bernstein, Nanongkai and Wulff-Nilsen obtained a near-linear randomised algorithm for integer weights \cite{bernstein2025} and Fineman the first improvement for real weights \cite{fineman2024}.
 
-The practical impact of these results is so far limited. Castro et al. implemented the algorithm of \cite{duan2025} and report that Dijkstra's algorithm with a binary heap remains three to four times faster on random graphs, grids and road networks with up to ten million vertices \cite{castro2025}; Valko et al. reached the same conclusion on payment-channel network topologies \cite{valko2025}. For this reason the experimental part of this thesis concentrates on the algorithms that are competitive in practice and treats the new algorithm as theoretical context. A second direction that is outside the scope of the experiments is parallel computation, where the $\Delta$-stepping algorithm of Meyer and Sanders \cite{meyer2003} and its recent refinements \cite{dong2021} interpolate between Dijkstra's algorithm and Bellman-Ford.
+The practical impact of these results is so far limited. Castro et al. implemented the algorithm of \cite{duan2025} and report that Dijkstra's algorithm remains three to four times faster on random graphs, grids and road networks with up to ten million vertices \cite{castro2025}; Valko et al. reached the same conclusion on payment-channel network topologies \cite{valko2025}. For this reason the experimental part of this thesis concentrates on the algorithms that are competitive in practice and treats the new algorithm as theoretical context. A second direction that is outside the scope of the experiments is parallel computation, where the $\Delta$-stepping algorithm of Meyer and Sanders \cite{meyer2003} and its recent refinements \cite{dong2021} interpolate between Dijkstra's algorithm and Bellman-Ford.
 
 \section{Point-to-point queries and speed-up techniques}\label{sec:speedup}
 When only the distance between two vertices is needed, Dijkstra's algorithm can stop as soon as the target is scanned, but it still explores a ball around the source. Three ideas reduce this search space. \emph{Bidirectional search} \cite{nicholson1966} grows one ball from the source and one from the target (on the reversed graph) and stops when the sum of the two queue minima reaches the length of the best path found. \emph{Goal-directed search}, introduced as A* by Hart, Nilsson and Raphael \cite{hart1968}, adds to every label a lower bound $\pi(v)$ on the remaining distance to the target; if the bound is \emph{consistent}, that is $\pi(u) \le w(u, v) + \pi(v)$ for every arc, the algorithm is equivalent to Dijkstra's algorithm on reduced weights and remains exact. Goldberg and Harrelson \cite{goldberg2005} showed how to obtain strong bounds without coordinates: distances to a small set of \emph{landmarks} are precomputed, and the triangle inequality yields the bound (the ALT algorithm). \emph{Hierarchical techniques} exploit the fact that far-reaching shortest paths use a small subnetwork of important links: reach-based pruning \cite{gutman2004}, highway hierarchies \cite{sanders2005}, and contraction hierarchies (CH) \cite{geisberger2008,geisberger2012}, which order the vertices by importance and insert shortcut arcs so that a query only has to move ``upwards''. Transit node routing \cite{bast2007} and hub labelling \cite{abraham2011} replace the search by table look-ups, and customizable variants \cite{delling2017,dibbelt2016} separate the topology-dependent preprocessing from the weight-dependent one so that changing weights can be absorbed within seconds.
 
-Table \ref{tab:survey} reproduces representative figures from the survey of Bast et al. \cite{bast2016} for the road network of Western Europe (18 million vertices). They show the characteristic trade-off between preprocessing effort, memory and query time, with speed-ups of four to six orders of magnitude over Dijkstra's algorithm. Abraham et al. explained this success theoretically by introducing the \emph{highway dimension} of a network and proving that CH, transit nodes and hub labels are efficient when it is small \cite{abraham2016}. Road networks appear to have this property; for social and web graphs other methods, such as pruned landmark labelling \cite{akiba2013}, were developed, and it is known that the performance of route planning techniques degrades on networks without a hierarchy \cite{sommer2014,wu2012}. How far this applies to models of communication networks is the question behind hypothesis H2.
+Table \ref{tab:survey} reproduces representative figures from the survey of Bast et al. \cite{bast2016} for the road network of Western Europe (18 million vertices). They show the characteristic trade-off between preprocessing effort, memory and query time, with speed-ups of three to six orders of magnitude over Dijkstra's algorithm. Abraham et al. explained this success theoretically by introducing the \emph{highway dimension} of a network and proving that CH, transit nodes and hub labels are efficient when it is small \cite{abraham2016}. Road networks appear to have this property; for social and web graphs other methods, such as pruned landmark labelling \cite{akiba2013}, were developed, and it is known that the performance of route planning techniques degrades on networks without a hierarchy \cite{sommer2014,wu2012}. How far this applies to models of communication networks is the question behind hypothesis H2.
 
 \begin{table}[H]\centering\small
   \caption{Speed-up techniques on the road network of Western Europe (18.0 million vertices, 42.5 million arcs), as reported in \cite{bast2016}}\label{tab:survey}
@@ -159,13 +159,13 @@ The review leads to three observations that define the experimental programme of
 
 \chapter{Development of the algorithms and of the experimental framework}\label{ch:development}
 \section{Requirements and architecture}\label{sec:architecture}
-The comparison planned in Chapter 1 is meaningful only if all algorithms are implemented with the same care and measured under the same conditions. The framework developed in this work, called \emph{spbench}, was therefore designed around four requirements: (R1) one graph representation shared by all algorithms; (R2) priority queues that are interchangeable behind a common interface, so that Dijkstra's algorithm is written once; (R3) operation counters (scanned vertices, relaxed arcs, rounds) next to wall-clock time, because counters are independent of the machine; (R4) built-in verification of every result. Figure \ref{fig:architecture} shows the resulting structure. The algorithmic core is a header-only C++17 library of about 1,300 lines (plus a driver of about 340 lines) without external dependencies; a command-line driver exposes five commands (\emph{test}, \emph{info}, \emph{sssp}, \emph{p2p}, \emph{dyn}) that print raw measurements as CSV records; two Python scripts run the complete experimental plan and turn the raw records into the tables and figures of Chapter 3.
+The comparison planned in Chapter 1 is meaningful only if all algorithms are implemented with the same care and measured under the same conditions. The framework developed in this work, called \emph{spbench}, was therefore designed around four requirements: (R1) one graph representation shared by all algorithms; (R2) priority queues that are interchangeable behind a common interface, so that Dijkstra's algorithm is written once; (R3) operation counters (scanned vertices, relaxed arcs, rounds) next to wall-clock time, because counters are independent of the machine; (R4) built-in verification of every result. Figure \ref{fig:architecture} shows the resulting structure. The algorithmic core is a header-only C++17 library of about 1,300 lines (plus a driver of about 470 lines) without external dependencies; a command-line driver exposes the commands \emph{test}, \emph{info}, \emph{sssp}, \emph{queue}, \emph{subtree}, \emph{p2p}, \emph{dyn} and \emph{dyn2}, which print raw measurements as CSV records; two Python scripts run the complete experimental plan and turn the raw records into the tables and figures of Chapter 3.
 
 \begin{figure}[H]\centering
   \includegraphics[width=0.94\textwidth]{fig_architecture.pdf}
   \caption{Architecture of the experimental framework}\label{fig:architecture}
 \end{figure}
-The network is stored in the compressed sparse row (CSR) format: an array \texttt{first} of $n + 1$ offsets and an array of $m$ arc records (head vertex and 32-bit weight), so that the arcs leaving a vertex occupy a contiguous block of memory. The representation needs $4(n + 1) + 8m$ bytes -- 25.6 MB for the largest road network used here -- and is the layout used by the fastest published codes \cite{bast2016,mehlhorn2008}. Distances are 64-bit integers. Undirected links are stored as two opposite arcs; parallel links are merged (the cheapest is kept) and every input is reduced to its largest connected component.
+The network is stored in the compressed sparse row (CSR) format: an array \texttt{first} of $n + 1$ offsets and an array of $m$ arc records (head vertex and 32-bit weight), so that the arcs leaving a vertex occupy a contiguous block of memory. The representation needs $4(n + 1) + 8m$ bytes -- 25.8 MB for the largest road network used here -- and is the layout used by the fastest published codes \cite{bast2016,mehlhorn2008}. Distances are 64-bit integers. Undirected links are stored as two opposite arcs; parallel links are merged (the cheapest is kept) and every input is reduced to its largest connected component.
 
 \section{Single-source algorithms}\label{sec:impl-sssp}
 Dijkstra's algorithm is implemented once as a template over the priority queue (Algorithm \ref{alg:dijkstra}). The queue interface consists of \texttt{update(v, key)}, which inserts a vertex or decreases its key, and \texttt{pop()}. Queues without a decrease-key operation implement \texttt{update} as a plain insertion; the resulting duplicate entries are recognised in line 5 because their key is larger than the current label (``lazy deletion'').
@@ -184,7 +184,7 @@ Dijkstra's algorithm is implemented once as a template over the priority queue (
  9              Q.update(v, d[v])            // insert or decrease-key
 \end{verbatim}
 \end{algorithm}
-Six queues were implemented (Table \ref{tab:implemented}). The \emph{addressable d-ary heap} keeps the heap in an array together with the position of every vertex, which makes decrease-key possible; $d$ is a template parameter, and $d = 2, 4, 8$ are evaluated. A larger $d$ makes the tree shallower and places the children of a node in one cache line at the price of more comparisons per level. The \emph{pairing heap} is the two-pass variant of \cite{fredman1986}, stored in arrays indexed by vertex. The \emph{lazy binary heap} is the standard library \texttt{priority\_queue} with duplicate entries, the variant found in most textbooks. The \emph{radix heap} is the one-level monotone structure of \cite{ahuja1990} with 65 buckets for 64-bit keys: bucket $i$ holds the keys that differ from the last extracted minimum first in bit $i$, so that an element moves only towards lower buckets and each element is moved at most $\log C$ times. \emph{Dial's algorithm} uses a circular array of $C + 1$ buckets.
+Six queues were implemented (Table \ref{tab:implemented}). The \emph{addressable d-ary heap} keeps the heap in an array together with the position of every vertex, which makes decrease-key possible; $d$ is a template parameter, and $d = 2, 4, 8$ are evaluated. A larger $d$ makes the tree shallower and places the children of a node in one cache line at the price of more comparisons per level. The \emph{pairing heap} is the two-pass variant of \cite{fredman1986}, stored in arrays indexed by vertex. The \emph{lazy binary heap} is the standard library \texttt{priority\_queue} with duplicate entries, the variant found in most textbooks. The \emph{radix heap} is the one-level monotone structure of \cite{ahuja1990} with 65 buckets for 64-bit keys: bucket $i$ holds the keys that differ from the last extracted minimum first in bit $i$, so that an element moves only towards lower buckets and each element is moved only about $\log C$ times. \emph{Dial's algorithm} uses a circular array of $C + 1$ buckets.
 
 Three label-correcting algorithms complete the set: Bellman-Ford with in-place updates and termination as soon as a round changes no label; the queue-based variant of Moore (SPFA); and SPFA with the SLF rule. They are included because they are the centralised counterparts of distance-vector routing and because, unlike Dijkstra's algorithm, they need no priority queue at all.
 
@@ -206,7 +206,7 @@ Three label-correcting algorithms complete the set: Bellman-Ford with in-place u
   \bottomrule
   \end{tabular}}
 \end{table}
-In the table $D$ denotes the largest finite distance; the bound of Dial's algorithm is stated in this form because the implementation steps through the distance values one by one. The lazy variants have $m$ instead of $n$ under the logarithm because the queue may hold one entry per relaxed arc.
+In the table $D$ denotes the largest finite distance; the bound of Dial's algorithm is stated in this form because the implementation steps through the distance values one by one. In the lazy variants the queue may hold one entry per relaxed arc, which gives $O(m \log m) = O(m \log n)$ for the binary heap and $O(m \log C)$ for the radix heap.
 
 \section{Point-to-point algorithms}\label{sec:impl-p2p}
 Point-to-point queries are answered by five techniques. All of them use a search workspace whose labels are reset by walking over the list of touched vertices, so that the cost of a query is proportional to its search space and not to $n$. The priority queue is the addressable 4-ary heap.
@@ -216,9 +216,9 @@ Point-to-point queries are answered by five techniques. All of them use a search
 \begin{equation}\label{eq:bidir}
   \min Q_f + \min Q_b \ge \mu,
 \end{equation}
-because any undiscovered path would have to be at least as long as the left-hand side.
+The criterion is safe because every vertex whose distance from $s$ is smaller than $\min Q_f$ has already been scanned by the forward search, and correspondingly for the backward search: a path that has not been examined as a candidate must contain an arc between a vertex that is still unscanned forward and one that is still unscanned backward, and is therefore at least as long as the left-hand side (a full proof is given in \cite{goldberg2005}). The search also stops when one of the queues becomes empty; in that case $s$ and $t$ are either joined by the best candidate found or not connected at all.
 
-\textbf{A* and ALT.} For networks embedded in the plane whose weights are not smaller than the Euclidean length of the link, the Euclidean distance to the target is a consistent bound; this classical A* variant is evaluated on the geometric networks only. The ALT algorithm needs no coordinates. Let $L$ be a set of $k$ landmarks and let the distances $\delta(\ell, v)$ from every landmark to every vertex be precomputed by $k$ runs of Dijkstra's algorithm. In an undirected network the triangle inequality gives $\delta(v, t) \ge |\delta(\ell, t) - \delta(\ell, v)|$ for every landmark, and therefore
+\textbf{A* and ALT.} For networks embedded in the plane whose weights are not smaller than the Euclidean length of the link, the Euclidean distance to the target, rounded down to an integer, is a consistent bound (the weights are the lengths rounded up); this classical A* variant is evaluated on the geometric networks only. The ALT algorithm needs no coordinates. Let $L$ be a set of $k$ landmarks and let the distances $\delta(\ell, v)$ from every landmark to every vertex be precomputed by $k$ runs of Dijkstra's algorithm. In an undirected network the triangle inequality gives $\delta(v, t) \ge |\delta(\ell, t) - \delta(\ell, v)|$ for every landmark, and therefore
 
 \begin{equation}\label{eq:alt}
   \pi_t(v) = \max_{\ell \in L} |\delta(\ell, t) - \delta(\ell, v)|
@@ -247,7 +247,7 @@ where $s(v)$ is the number of shortcuts that the contraction of $v$ would create
 \end{verbatim}
 \end{algorithm}
 \section{Incremental repair of the shortest path tree}\label{sec:dynamic}
-A link-state router keeps the shortest path tree $T$ rooted at itself, represented by the labels $d(v)$ and the parent pointers. When the cost of a link changes, the tree has to be brought up to date. The algorithm developed in this work treats an undirected link $\{a, b\}$ whose cost changes from $w$ to $w'$; a failure is the case $w' = \infty$ and a recovery the case $w = \infty$. It belongs to the family of algorithms of Ramalingam and Reps \cite{ramalingam1996} and Narváez et al. \cite{narvaez2000} and was designed to be as simple as possible: it needs no auxiliary data besides the labels and parent pointers that the router stores anyway.
+A link-state router keeps the shortest path tree $T$ rooted at itself, represented by the labels $d(v)$ and the parent pointers. When the cost of a link changes, the tree has to be brought up to date. The algorithm implemented and analysed in this work is the simplest member of the family of dynamic algorithms of Ramalingam and Reps \cite{ramalingam1996} and Narváez et al. \cite{narvaez2000}: discard the labels of the subtree below the changed link, re-attach its vertices, and run Dijkstra's algorithm inside it. It treats an undirected link $\{a, b\}$ whose cost changes from $w$ to $w'$; a failure is the case $w' = \infty$ and a recovery the case $w = \infty$. Besides the labels and parent pointers that a router stores anyway, it uses only reusable work arrays (one mark per vertex and the priority queue). The scheme itself is known; the contribution of this work is a complete proof of its correctness for both directions of change, an exact characterisation of its expected cost (Proposition 2.3) and its measurement against recomputation. The more refined algorithms of \cite{ramalingam1996,narvaez2000} were not implemented for comparison.
 
 \emph{Cost decrease.} If $d(a) + w' < d(b)$, the label of $b$ is lowered and $b$ is inserted into a priority queue (symmetrically for $a$); then the main loop of Algorithm \ref{alg:dijkstra} is run from this queue. Only vertices whose distance actually decreases enter the queue.
 
@@ -270,19 +270,27 @@ A link-state router keeps the shortest path tree $T$ rooted at itself, represent
 \end{algorithm}
 {\itshape \textbf{Theorem 2.1.} Let $d$ and $T$ be the correct distances and a shortest path tree for the weights $w$, and let the weight of one link increase. After Algorithm \ref{alg:repair}, $d(v) = \delta'(s, v)$ for all $v \in V$, where $\delta'$ denotes distances under the new weights, and the parent pointers form a shortest path tree.}
 
-\emph{Proof.} Let $A$ be the vertex set of the subtree $T_r$. (i) For $v \notin A$ the tree path from $s$ to $v$ does not contain the link, so it still exists with the same length and $\delta'(s, v) \le d(v)$; since no distance can decrease when a weight increases, $\delta'(s, v) = d(v)$. The labels outside $A$ are thus correct and they are never changed by the algorithm: a label can only be lowered in line 10, and every candidate value is the length of a real path under the new weights, which cannot be smaller than $\delta'(s, v) = d(v)$. (ii) Let $v \in A$ with $\delta'(s, v) < \infty$ and let $P$ be a shortest path to $v$ under the new weights. Since $s \notin A$, the path leaves the unaffected region somewhere: let $(x, y)$ be its last arc with $x \notin A$ and $y \in A$. By (i) and by the optimality of sub-paths, $\delta'(s, y) = d(x) + w'(x, y)$, and lines 3-6 assign to $y$ a label not larger than this value. The remaining part of $P$ lies entirely in $A$. Lines 7-10 are Dijkstra's algorithm on the subgraph induced by $A$ extended by a virtual source that is joined to every $y \in A$ by an arc of weight $\min_{x \notin A} (d(x) + w'(x, y))$; distances from this virtual source equal $\delta'(s, \cdot)$ on $A$ by the choice of $(x, y)$, and Dijkstra's algorithm is correct for non-negative weights. Hence all labels in $A$ are correct. Whenever a label is set, the parent pointer is set to the vertex that realises it, so the pointers form a shortest path tree. $\square$
+\emph{Proof.} Let $A$ be the vertex set of the subtree $T_r$. Call a label \emph{sound} if it is $\infty$ or the length of some path from $s$ under the new weights. When the main loop starts (line 7) all labels are sound: outside $A$ they are the lengths of tree paths that avoid the link, and inside $A$ they are $\infty$ or of the form $d(x) + w'(x, v)$ with $x \notin A$. Line 10 adds an arc weight to a sound label, so soundness is an invariant and $d(v) \ge \delta'(s, v)$ holds throughout. In particular a vertex that is unreachable under the new weights keeps the label $\infty$. (i) \emph{Outside A.} For $v \notin A$ the tree path does not contain the link, hence $\delta'(s, v) \le d(v)$; no distance decreases when a weight increases, so $d(v) = \delta'(s, v)$ already before the repair. By soundness line 10 can never lower such a label, so these vertices never enter the queue and the main loop is confined to $A$. (ii) \emph{Inside A.} Since the weights are non-negative, every key inserted in line 10 is at least the key just removed; keys leave the queue in non-decreasing order and every vertex is scanned at most once, with its final label. Suppose some vertex ends with a label larger than its distance, let $P$ be a shortest path to it under the new weights, $y$ the first vertex of $P$ whose final label is too large and $x$ its predecessor, so that $d(x) = \delta'(s, x)$ and $\delta'(s, y) = d(x) + w'(x, y)$. If $x \notin A$, lines 3-6 gave $y$ a label of at most $d(x) + w'(x, y)$. If $x \in A$, then $x$ entered the queue when it received its final label and relaxed the arc $(x, y)$ when it was scanned. Both cases contradict the choice of $y$; hence all labels are exact. (iii) \emph{Tree.} A parent pointer is set to the vertex whose label produced the final label of the child, so every pointer satisfies $d(v) = d(p) + w'(p, v)$. A parent inside $A$ is scanned before its child receives that label, and a parent outside $A$ belongs to the untouched part of $T$; the pointers therefore contain no cycle and form a shortest path tree. $\square$
 
-\emph{Complexity.} Let $m_A$ be the number of arcs incident to $A$. Collecting the subtree and re-attaching take $O(m_A)$ time, and the restricted Dijkstra search takes $O((|A| + m_A) \log |A|)$ with a binary heap. The running time therefore depends on the size of the affected subtree only, not on $n$; in the worst case (failure of a link next to the root that carries the whole tree) $A$ is almost the whole network and the algorithm degenerates to a full recomputation with a constant-factor overhead. The algorithm is slightly more conservative than that of \cite{ramalingam1996}, which would not touch vertices of $T_r$ that possess an alternative shortest path of equal length; in exchange it needs no counters of equal-length parents. How large $A$ is in practice is determined experimentally in Section \ref{sec:res-dynamic}.
+{\itshape \textbf{Theorem 2.2.} Let $d$ and $T$ be correct for the weights $w$, and let the weight of one link decrease (or a failed link recover). After the cost-decrease procedure, $d(v) = \delta'(s, v)$ for all $v \in V$ and the parent pointers form a shortest path tree.}
+
+\emph{Proof.} Every old label is the old length of a path whose new length is not larger, and every new label is obtained by adding an arc weight to a label, so $d(v) \ge \delta'(s, v)$ throughout. Suppose some vertex ends with a label that is too large; let $P$ be a shortest path to it under the new weights, $y$ the first vertex of $P$ with a wrong final label and $x$ its predecessor, which carries its exact distance. If $(x, y)$ is the changed link, it was relaxed either by the initial test or, if the label of $x$ was lowered later, when $x$ was scanned. If $(x, y)$ is another arc and the label of $x$ was never lowered, the old optimality condition (\ref{eq:optimality}) already gave $d(y) \le d(x) + w(x, y)$; if it was lowered, $x$ was scanned afterwards and relaxed $(x, y)$. In all cases the final label of $y$ is at most $\delta'(s, y)$, a contradiction. The tree property follows as in Theorem 2.1. $\square$
+
+{\itshape \textbf{Proposition 2.3.} Let $T$ be a shortest path tree with root $s$, and let one of its links, chosen uniformly at random, fail. The expected number of vertices whose labels Algorithm \ref{alg:repair} discards equals the mean depth, counted in links of $T$, of the vertices other than $s$.}
+
+\emph{Proof.} The subtree below the tree link $(p, v)$ consists of exactly those vertices whose tree path contains that link. Summing the subtree sizes over all links of $T$ therefore counts every vertex once for each link of its tree path, that is, depth-many times; dividing both sums by the number of tree links gives the claim. $\square$
+
+\emph{Complexity.} Let $m_A$ be the number of arcs incident to $A$. Collecting the subtree and re-attaching take $O(m_A)$ time, and the restricted Dijkstra search takes $O((|A| + m_A) \log |A|)$ with the heap used in the implementation. Because the mark array and the queue persist between updates, the running time depends on the size of the affected subtree only, not on $n$. By Proposition 2.3 its expectation is governed by the depth of the tree: shallow networks are repaired almost for free. In the worst case (failure of a link next to the root that carries the whole tree) $A$ is almost the whole network and the algorithm degenerates to a full recomputation with a constant-factor overhead. Note that $A$ is the set of discarded labels, which may be larger than the set of vertices whose distance actually changes: the algorithm of \cite{ramalingam1996} would not touch vertices of $T_r$ that possess an alternative shortest path of equal length, at the price of additional bookkeeping. Section \ref{sec:res-dynamic} measures $A$ exactly and the resulting running times.
 
 \section{Experimental methodology}\label{sec:methodology}
 \subsection{Networks}
-Two groups of networks are used (Table \ref{tab:graphs}). The first group consists of four road networks of the 9th DIMACS Implementation Challenge \cite{demetrescu2009}, the standard benchmark of the field, each in two versions: with physical distances (suffix -d) and with travel times (suffix -t) as weights. The second group consists of synthetic topologies with about one million vertices that span the structural range of communication networks: a square grid as an extreme case of a regular planar network; an Erdős-Rényi random graph $G(n, m)$ \cite{erdos1959} as a structure-free small-world network; a Barabási-Albert preferential-attachment graph \cite{barabasi1999}, whose power-law degree distribution resembles that of the Internet at the level of autonomous systems \cite{faloutsos1999}; and a random geometric graph \cite{penrose2003} in which two nodes are linked when they are closer than a fixed radius and the cost of a link equals its length -- the usual model of wireless ad hoc and sensor networks and, like the Waxman model \cite{waxman1988}, an example of a geographically embedded topology. Weights of the first three synthetic families are uniform random integers from $[1, 1000]$ unless stated otherwise. All generators are seeded and deterministic. Smaller instances of the same families are used where preprocessing would otherwise be infeasible.
+Two groups of networks are used (Table \ref{tab:graphs}). The first group consists of four road networks of the 9th DIMACS Implementation Challenge \cite{demetrescu2009}, the standard benchmark of the field, each in two versions: with physical distances (suffix -d) and with travel times (suffix -t) as weights. The second group consists of synthetic topologies with about one million vertices that span the structural range of communication networks: a square grid as an extreme case of a regular planar network; an Erdős-Rényi random graph $G(n, m)$ \cite{erdos1959} as a structure-free network of small diameter (called ``small-world'' below in this loose sense: every vertex is a few hops from every other); a Barabási-Albert preferential-attachment graph \cite{barabasi1999}, whose power-law degree distribution resembles that of the Internet at the level of autonomous systems \cite{faloutsos1999}; and a random geometric graph \cite{penrose2003} in which two nodes are linked when they are closer than a fixed radius and the cost of a link equals its length -- the usual model of wireless ad hoc and sensor networks and, like the Waxman model \cite{waxman1988}, an example of a geographically embedded topology. Weights of the first three synthetic families are uniform random integers from $[1, 1000]$ unless stated otherwise. All generators are seeded and deterministic. Smaller instances of the same families are used where preprocessing would otherwise be infeasible. A third group consists of two measured Internet topologies from the Stanford Large Network Dataset Collection: SKITTER, a router-level map of the Internet obtained from traceroutes, and CAIDA-AS, the graph of relationships between autonomous systems of November 2007. Both are unweighted; like the synthetic networks they are given uniform random integer weights from $[1, 1000]$, so their topology is real while their link costs are not.
 
 \begin{table}[H]\centering\small
   \caption{Networks used in the experiments (largest connected component; arcs = directed arcs)}\label{tab:graphs}
   \resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{\begin{tabular}{lccccccc}
   \toprule
-  \textbf{Name} & \textbf{Type} & \textbf{Vertices} & \textbf{Arcs} & \textbf{Avg. degree} & \textbf{Max. degree} & \textbf{Max. weight} & \textbf{Hop radius} \\
+  \textbf{Name} & \textbf{Type} & \textbf{Vertices} & \textbf{Arcs} & \textbf{Avg. degree} & \textbf{Max. degree} & \textbf{Max. weight} & \textbf{Hop eccentricity} \\
   \midrule
   NY-d & road, New York City & 264,346 & 730,100 & 2.76 & 8 & 36,946 & 630 \\
   BAY-d & road, San Francisco Bay Area & 321,270 & 794,830 & 2.47 & 7 & 94,305 & 600 \\
@@ -292,20 +300,22 @@ Two groups of networks are used (Table \ref{tab:graphs}). The first group consis
   GNM-1M & synthetic, random $G(n, m)$ & 999,670 & 7,999,954 & 8.00 & 24 & 1,000 & 11 \\
   BA-1M & synthetic, scale-free (Barabási-Albert) & 1,000,000 & 7,999,980 & 8.00 & 3,384 & 1,000 & 8 \\
   RGG-1M & synthetic, random geometric & 998,894 & 7,984,678 & 7.99 & 27 & 1,596 & 1,191 \\
+  SKITTER & measured, Internet routers & 1,694,616 & 22,188,418 & 13.09 & 35,455 & 1,000 & 27 \\
+  CAIDA-AS & measured, autonomous systems & 26,475 & 106,762 & 4.03 & 2,628 & 1,000 & 16 \\
   \bottomrule
   \end{tabular}}
 \end{table}
-The last column of the table is the eccentricity, in hops, of a peripheral vertex found by repeated farthest-vertex sweeps; it illustrates the difference between the ``deep'' road, grid and geometric networks (hundreds to thousands of hops) and the small-world networks (about ten hops).
+The last column of the table is the eccentricity, in hops, of a peripheral vertex found by repeated farthest-vertex sweeps; it illustrates the difference between the ``deep'' road, grid and geometric networks (hundreds to thousands of hops) and the networks of small diameter (ten to thirty hops).
 
 \subsection{Environment, measurements and verification}
-All experiments were run on one machine: Intel Core i5-12500H processor, 16 GB of memory, Windows 11; the code was compiled with GCC 16.2 (MinGW-w64) with the options \texttt{-O3 -march=native}. All algorithms are sequential and the experiments were executed one after another. Because the processor combines performance and efficiency cores, between which the operating system may move a process at any time, every run was pinned to one performance core and started with high priority; without this precaution the timings varied by up to a factor of two. Time is measured with the monotonic clock of the C++ standard library and includes the initialisation of labels and queues; reading or generating the graph is excluded. The following protocol is applied:
+All experiments were run on one machine: Intel Core i5-12500H processor, 16 GB of memory, Windows 11; the code was compiled with GCC 16.2 (MinGW-w64) with the options \texttt{-O3 -march=native}. All algorithms are sequential and the experiments were executed one after another. Because the processor combines performance and efficiency cores, between which the operating system may move a process at any time, every run was pinned to one performance core and started with high priority; without this precaution the timings varied by up to a factor of two. Time is measured with the monotonic clock of the C++ standard library, whose resolution on this system is 0.1 microseconds, and includes the initialisation of labels and queues (which differs between structures: an addressable heap initialises an array of $n$ positions, Dial's algorithm $C + 1$ buckets); reading or generating the graph is excluded. The following protocol is applied:
 
 \begin{itemize}
-  \item \emph{single-source experiments}: 10 random sources per network (3 for the slow label-correcting algorithms), the same sources for all algorithms; the median time is reported;
-  \item \emph{point-to-point experiments}: 1,000 source-target pairs chosen uniformly at random, identical for all techniques; every query is executed three times and the smallest time is taken; the mean over the pairs of this time and of the number of scanned vertices is reported. For the networks on which all techniques can be preprocessed the whole query experiment was carried out twice, and for each network the repetition with the smaller mean time of Dijkstra's algorithm, i.e. the one less disturbed by other activity on the machine, is reported. In addition, the Dijkstra-rank methodology of \cite{sanders2005} is used: for a random source, the targets are the vertices scanned as the $2^6$-th, $2^7$-th, ... by Dijkstra's algorithm, which shows the dependence of the query time on the locality of the query;
-  \item \emph{dynamic experiments}: for 3 random roots, 50 rounds of three event types -- failure and recovery of a uniformly random link, failure and recovery of a random link of the current tree, doubling and restoring the cost of a random tree link -- 900 updates per network. After every update a second copy of the data structure recomputes the tree from scratch with the same heap, which gives both the baseline time and a check of the result.
+  \item \emph{single-source experiments}: 10 random sources per network, the same sources for all algorithms; the median time is reported, and the minimum and maximum are listed in Appendix B. To assess the variation between instances, the synthetic networks were also generated with two further seeds;
+  \item \emph{point-to-point experiments}: 1,000 source-target pairs chosen uniformly at random, identical for all techniques; every query is executed three times and the smallest time is taken; the mean over the pairs of this time and of the number of scanned vertices is reported. For the networks on which all techniques can be preprocessed the whole query experiment was carried out twice, and for every query and technique the smaller of the two times is used, so that disturbances by other activity on the machine are suppressed in the same way for all techniques. Speed-ups are ratios of mean times, with 95 per cent bootstrap confidence intervals in Appendix B. In addition, the Dijkstra-rank methodology of \cite{sanders2005} is used: for a random source, the targets are the vertices scanned as the $2^6$-th, $2^7$-th, ... by Dijkstra's algorithm, which shows the dependence of the query time on the locality of the query;
+  \item \emph{dynamic experiments}: (a) for 3 random roots, 1,000 rounds in which a uniformly random link of the current tree is closed, the tree is repaired, the link is reopened and the tree is repaired again; the time of every repair and the number of discarded labels are recorded, and after every 25th closure and reopening the result is compared with a recomputation. The time of a full recomputation with the same heap is measured five times per root. (b) For 10 roots the size of the subtree below every tree link is computed exactly, which gives the complete distribution of the affected region without sampling. (c) A smaller experiment with three event types (failure of a random link, failure of a tree link, doubling of the cost of a tree link; 150 events each, every one verified against recomputation) is reported in Appendix B.
 \end{itemize}
-Correctness is verified at two levels. The command \emph{test} cross-checks all algorithms on ten random networks of different families: every single-source algorithm against Bellman-Ford, every point-to-point technique against Dijkstra's algorithm on 300 random pairs per network, and the dynamic tree against recomputation after each of 400 random updates, including the validity of the parent pointers -- 20,900 comparisons in total, all of which pass. In addition, every record of the experiments carries a flag that states whether the result agrees with the reference algorithm (a checksum of the distance array for single-source runs, the distance for queries, the complete distance array for updates), and the analysis script reports the number of disagreements. This number is zero in all experiments reported below.
+Correctness is verified at two levels. The command \emph{test} cross-checks all algorithms on twelve random networks of different families, two of them with zero-weight links: every single-source algorithm against Bellman-Ford, every point-to-point technique against Dijkstra's algorithm on 300 random pairs per network, and the dynamic tree against recomputation after each of 400 random updates, including the validity of the parent pointers -- 24,960 comparisons in total, all of which pass. In addition, every record of the experiments carries a flag that states whether the result agrees with the reference algorithm (a checksum of the distance array for single-source runs, the distance for queries, the complete distance array for updates), and the analysis script reports the number of disagreements. This number is zero in all experiments reported below.
 
 \chapter{Experimental results and analysis}\label{ch:results}
 This chapter reports the experiments defined in Section \ref{sec:methodology}. All numbers are produced by the scripts of the framework from the raw records; times are wall-clock times of single-threaded runs.
@@ -315,7 +325,7 @@ This chapter reports the experiments defined in Section \ref{sec:methodology}. A
 Table \ref{tab:sssp} contains the median running time of the ten algorithms on the eight main networks, and Figure \ref{fig:sssp-rel} shows the same data relative to the binary heap for four of them. Three groups of results can be distinguished.
 
 \begin{table}[H]\centering\small
-  \caption{Single-source shortest paths: median running time in milliseconds (10 sources; 3 sources for the last two rows)}\label{tab:sssp}
+  \caption{Single-source shortest paths: median running time in milliseconds (10 sources)}\label{tab:sssp}
   \resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{\begin{tabular}{lcccccccc}
   \toprule
   \textbf{Algorithm} & \textbf{NY-d} & \textbf{BAY-d} & \textbf{COL-d} & \textbf{FLA-d} & \textbf{GRID-1M} & \textbf{GNM-1M} & \textbf{BA-1M} & \textbf{RGG-1M} \\
@@ -328,8 +338,8 @@ Table \ref{tab:sssp} contains the median running time of the ten algorithms on t
   Dijkstra, radix heap & 13.7 & 15.8 & 21.6 & 57.1 & 52.6 & 243 & 216 & 235 \\
   Dial (buckets) & 21.7 & 34.1 & 67.8 & 119 & 40.3 & 212 & 205 & 218 \\
   SPFA + SLF & 47.6 & 110 & 143 & 784 & 140 & 401 & 405 & 191 \\
-  SPFA (FIFO) & 239 & 679 & 962 & 4,167 & 483 & 588 & 515 & 552 \\
-  Bellman-Ford & 539 & 898 & 1,932 & 12,122 & 2,595 & 472 & 365 & 10,392 \\
+  SPFA (FIFO) & 268 & 478 & 1,047 & 4,629 & 599 & 602 & 739 & 694 \\
+  Bellman-Ford & 655 & 1,265 & 2,358 & 11,789 & 5,808 & 867 & 509 & 12,703 \\
   \bottomrule
   \end{tabular}}
 \end{table}
@@ -337,14 +347,14 @@ Table \ref{tab:sssp} contains the median running time of the ten algorithms on t
   \includegraphics[width=1.00\textwidth]{fig_sssp_relative.pdf}
   \caption{Running time of single-source algorithms relative to Dijkstra's algorithm with a binary heap (smaller is better)}\label{fig:sssp-rel}
 \end{figure}
-\emph{Road networks.} The simplest queues are the fastest. The lazy binary heap, the addressable binary heap and the radix heap are within about ten per cent of each other (the lazy heap needs 0.90-0.97 of the time of the addressable one), whereas the 4-ary heap is 1.5-1.6 times and the pairing heap 1.8-1.9 times slower than the binary heap. Dial's algorithm, which is the fastest method on the synthetic networks, is 1.5-2.9 times slower here: road weights reach 214,013 and distances reach 12 million units, so that the algorithm spends its time stepping over empty buckets. The explanation of the heap results is the size of the queue: Section \ref{sec:res-frontier} shows that on road networks the queue never holds more than about a thousand vertices and therefore always fits into the processor cache, so that the shallower tree of a $d$-ary heap brings no benefit while its additional comparisons cost time.
+\emph{Road networks.} The simplest queues are the fastest. The lazy binary heap, the addressable binary heap and the radix heap are within about ten per cent of each other, a difference of the same order as the variation between sources (Appendix B), whereas the 4-ary heap is 1.5-1.6 times and the pairing heap 1.8-1.9 times slower than the binary heap. Dial's algorithm, which is the fastest method on three of the four synthetic networks, is 1.5-2.9 times slower here: road weights reach 214,013 and distances reach 12 million units, so that the algorithm spends its time stepping over empty buckets. The explanation of the heap results is the size of the queue: Section \ref{sec:res-frontier} shows that on road networks the queue never holds more than about a thousand vertices and therefore always fits into the processor cache, so that the shallower tree of a $d$-ary heap brings no benefit while its additional comparisons cost time.
 
-\emph{Small-world networks (GNM, BA).} The picture is reversed. Dijkstra's algorithm with a binary heap needs 685 ms on GNM-1M although the network has only three times as many arcs as FLA-d, on which it needs 60.1 ms. The integer queues are now clearly ahead: the radix heap is 2.8 times and Dial's algorithm 3.2 times faster than the binary heap, the 8-ary heap gains 22 per cent, and the pairing heap is 1.9 times slower. The most unexpected result concerns the label-correcting methods: SPFA with the SLF rule (401 ms) is faster than every comparison-based variant of Dijkstra's algorithm, and even the plain Bellman-Ford algorithm (472 ms on GNM-1M, 365 ms on BA-1M) is faster than the binary heap. The reason is the small depth of these networks: Bellman-Ford terminates after 19 and 16 rounds on average, and SPFA with SLF scans a vertex only 2.2 times on average, while each of its operations is a sequential pass over memory without any heap maintenance.
+\emph{Small-world networks (GNM, BA).} The picture is reversed. Dijkstra's algorithm with a binary heap needs 685 ms on GNM-1M although the network has only three times as many arcs as FLA-d, on which it needs 60.1 ms. The integer queues are now clearly ahead: the radix heap is 2.8 times and Dial's algorithm 3.2 times faster than the binary heap, the 8-ary heap gains 22 per cent, and the pairing heap is 1.9 times slower. The most unexpected result concerns the label-correcting methods: SPFA with the SLF rule (401 ms) is faster than every comparison-based variant of Dijkstra's algorithm, and even the plain Bellman-Ford algorithm (867 ms on GNM-1M, 509 ms on BA-1M) needs only 1.3 and 0.8 times the time of the binary heap. The reason is the small depth of these networks: Bellman-Ford terminates after 18 and 17 rounds on average, and SPFA with SLF scans a vertex only 2.2 times on average, while each of its operations is a sequential pass over memory without any heap maintenance.
 
-\emph{Deep networks and label-correcting methods.} On road networks the same methods are not competitive. The FIFO variant of SPFA scans every vertex 69-189 times and is 17-69 times slower than Dijkstra's algorithm; the SLF rule reduces the number of scans to 9-31 per vertex but still leaves a factor of 3.3-13. Bellman-Ford needs 364 rounds on NY-d and 1,724 rounds on FLA-d, where it takes 12.1 s -- 202 times more than Dijkstra's algorithm. The number of rounds is the number of arcs on the longest shortest path, which for a distance-vector protocol corresponds to the number of message exchanges needed to converge; the experiment therefore also illustrates why distance-vector routing is restricted to networks of small diameter. On the random geometric network, in contrast, SPFA with SLF is the fastest of all methods (191 ms against 370 ms for the binary heap), although the network is as deep as a road network. Its weights are Euclidean lengths, so a path with few hops is almost always also a short path, and the first label that reaches a vertex is rarely corrected later (1.5 scans per vertex).
+\emph{Deep networks and label-correcting methods.} On road networks the same methods are not competitive. The FIFO variant of SPFA scans every vertex 66-206 times and is 19-77 times slower than Dijkstra's algorithm; the SLF rule reduces the number of scans to 9-31 per vertex but still leaves a factor of 3.3-13. Bellman-Ford needs 444 rounds on NY-d and 1,473 rounds on FLA-d, where it takes 11.8 s -- 196 times more than Dijkstra's algorithm. The number of rounds is bounded by the largest number of arcs on a shortest path, which for a distance-vector protocol corresponds to the number of message exchanges needed to converge; the experiment therefore also illustrates why distance-vector routing is restricted to networks of small diameter. On the random geometric network, in contrast, SPFA with SLF is the fastest of all methods (191 ms against 370 ms for the binary heap), although the network is as deep as a road network. Its weights are Euclidean lengths, so a path with few hops is almost always also a short path, and the first label that reaches a vertex is rarely corrected later (1.5 scans per vertex).
 
 \subsection{Size of the priority queue}\label{sec:res-frontier}
-To explain the ranking of the heaps, the peak number of vertices in the queue and the number of decrease-key operations were recorded for Dijkstra's algorithm with an addressable heap (Table \ref{tab:queue}). On the road networks the queue never contains more than 0.10-0.27 per cent of the vertices -- 714 entries on NY-d and 1,028 on FLA-d -- because the search front in a nearly planar network is a ``circle'' whose length grows like the square root of the area it encloses. Such a heap occupies ten to fifteen kilobytes and stays in the first-level cache, so each heap operation costs a handful of predictable memory accesses, and the choice of the queue can change the running time only slightly. On the random and scale-free networks the queue grows to 62 and 69 per cent of all vertices, that is, to hundreds of thousands of entries scattered over memory, and there are 0.8 decrease-key operations per vertex compared with 0.10 on FLA-d. This is where structures that avoid comparisons and random accesses (radix heap, buckets) or reduce the height of the tree (8-ary heap) pay off. The data confirm hypothesis H1: the spread between the best and the worst queue is 6.3-fold on GNM-1M and 2.1-fold on FLA-d, and the order of the queues is different on the two kinds of network.
+To explain the ranking of the heaps, the peak number of vertices in the queue and the number of decrease-key operations were recorded for Dijkstra's algorithm with an addressable heap (Table \ref{tab:queue}). On the road networks the queue contains, at its peak and in the median over the sources, only 0.10-0.27 per cent of the vertices -- 714 entries on NY-d and 1,028 on FLA-d -- because the search front in a nearly planar network is a ``circle'' whose length grows like the square root of the area it encloses. Such a heap occupies ten to fifteen kilobytes and stays in the first-level cache, so each heap operation costs a handful of predictable memory accesses, and the choice of the queue can change the running time only slightly. On the random and scale-free networks the queue grows to 62 and 69 per cent of all vertices, that is, to hundreds of thousands of entries scattered over memory, and there are 0.8 decrease-key operations per vertex compared with 0.10 on FLA-d. This is where structures that avoid comparisons and random accesses (radix heap, buckets) or reduce the height of the tree (8-ary heap) pay off. The spread between the best and the worst queue is 6.3-fold on GNM-1M and 2.1-fold on FLA-d, and the order of the queues is different on the two kinds of network.
 
 \begin{table}[H]\centering\small
   \caption{Priority queue of Dijkstra's algorithm: peak size and decrease-key operations (median of 10 sources)}\label{tab:queue}
@@ -364,7 +374,7 @@ To explain the ranking of the heaps, the peak number of vertices in the queue an
   \end{tabular}}
 \end{table}
 \subsection{Scaling with the size of the network}
-Figure \ref{fig:scaling} shows the running time divided by the number of arcs for networks from $2^{12}$ to $2^{22}$ vertices. If the algorithms behaved as their operation counts predict, the curves of Dijkstra's algorithm would rise very slowly, in proportion to $\log n$. On the random graphs the binary heap instead slows down from 13 ns to 148 ns per arc, a factor of 12, while $\log n$ grows by a factor of less than two. The growth sets in when the label array and the heap no longer fit into the processor caches (between $2^{16}$ and $2^{18}$ vertices) and reflects the cost of random memory accesses rather than the number of operations; this agrees with the observation of \cite{larkin2014} that cache behaviour, not the amortised bound, determines the speed of priority queues. The radix heap degrades much less (12 to 38 ns per arc) because it touches its buckets sequentially. On grids, where the queue is small and consecutive scans touch neighbouring vertices, all variants of Dijkstra's algorithm scale almost ideally, for example Dial's algorithm stays between 10 and 12 ns per arc from $2^{16}$ vertices on.
+Figure \ref{fig:scaling} shows the running time divided by the number of arcs for networks from $2^{12}$ to $2^{22}$ vertices. If the algorithms behaved as their operation counts predict, the curves of Dijkstra's algorithm would rise very slowly, in proportion to $\log n$. On the random graphs the binary heap instead slows down from 13 ns to 148 ns per arc, a factor of 12, while $\log n$ grows by a factor of less than two. The growth sets in when the label array and the heap no longer fit into the processor caches (between $2^{16}$ and $2^{18}$ vertices) and reflects the cost of random memory accesses rather than the number of operations; this agrees with the observation of \cite{larkin2014} that cache behaviour, not the amortised bound, determines the speed of priority queues. The radix heap degrades much less (12 to 38 ns per arc) because it touches its buckets sequentially. On grids, where the queue is small and consecutive scans touch neighbouring vertices, the simple queues scale well, for example Dial's algorithm stays between 10 and 12 ns per arc from $2^{16}$ vertices on.
 
 \begin{figure}[H]\centering
   \includegraphics[width=1.00\textwidth]{fig_sssp_scaling.pdf}
@@ -373,7 +383,7 @@ Figure \ref{fig:scaling} shows the running time divided by the number of arcs fo
 The label-correcting algorithms show their super-linear worst case on the deep families. The cost of Bellman-Ford per arc grows from 59 to 464 ns on grids and from 79 to 1003 ns on geometric graphs when $n$ grows by a factor of 64, roughly in proportion to the diameter, whereas on random graphs it merely doubles. SPFA with SLF is the fastest method on small instances of every family but loses its advantage as the network grows; on the grid with four million vertices it is already 4.3 times slower than the binary heap. The leftmost points of the geometric family also expose the $O(m + D)$ bound of Dial's algorithm: in a small geometric network the links are long, so that the distances are large compared with the number of arcs, and the algorithm needs 231 ns per arc.
 
 \subsection{Influence of the weight range}
-In communication networks the range of link costs is a design decision -- OSPF costs are 16-bit numbers, and many operators use only a handful of distinct values -- so it is useful to know how it affects the algorithms. Figure \ref{fig:weights} varies the maximum weight $C$ from 1 to $2^{20}$ on two networks with about one million vertices. Dial's algorithm is the fastest method for small weights but its running time explodes when the distances become large: from 20.2 ms at $C = 1$ to 2.2 s at $C = 2^{20}$ on the grid and from 210 ms to 0.9 s on the random graph. The radix heap follows its $O(m + n \log C)$ bound and slows down only moderately (218 to 347 ms on the random graph); it overtakes Dial's algorithm between $C = 2^{12}$ and $C = 2^{16}$ on both networks and is never noticeably slower than the comparison-based heaps. The comparison-based heaps do not depend on $C$ directly; they are fastest for unit weights, where many labels are equal and few labels are improved after their first assignment.
+In communication networks the range of link costs is a design decision -- OSPF costs are 16-bit numbers, and many operators use only a handful of distinct values -- so it is useful to know how it affects the algorithms. Figure \ref{fig:weights} varies the maximum weight $C$ from 1 to $2^{20}$ on two networks with about one million vertices. Dial's algorithm is the fastest method for small weights but its running time explodes when the distances become large: from 20.2 ms at $C = 1$ to 2.2 s at $C = 2^{20}$ on the grid and from 210 ms to 0.9 s on the random graph. The radix heap depends on $C$ only logarithmically and slows down only moderately (218 to 347 ms on the random graph); it overtakes Dial's algorithm between $C = 2^{12}$ and $C = 2^{16}$ on both networks and is never noticeably slower than the comparison-based heaps. The comparison-based heaps do not depend on $C$ directly; they are fastest for unit weights, where many labels are equal and few labels are improved after their first assignment.
 
 \begin{figure}[H]\centering
   \includegraphics[width=0.79\textwidth]{fig_sssp_weights.pdf}
@@ -381,7 +391,7 @@ In communication networks the range of link costs is a design decision -- OSPF c
 \end{figure}
 \section{Point-to-point queries}\label{sec:res-p2p}
 \subsection{Random queries}
-Table \ref{tab:p2p} summarises 1,000 random queries per network, Table \ref{tab:prep} the corresponding preprocessing effort, and Figure \ref{fig:p2p} the speed-ups graphically. On the road networks the results reproduce the hierarchy of techniques known from the literature \cite{bast2016}. Bidirectional search scans fewer vertices than the unidirectional search, but the gain in time is small (1.0-1.6 times). ALT with 16 landmarks reduces the search space by a factor of 14-18 and the query time by a factor of 15-20 on the distance metric after a preprocessing of less than two seconds. Contraction hierarchies answer a query in 4-15 microseconds after scanning only 131-284 vertices, which is 720 to 3,300 times faster than Dijkstra's algorithm on the distance metric and 1,700 to 10,000 times on the travel-time metric; the speed-up grows with the size of the network because the search space of CH stays almost constant while that of Dijkstra's algorithm is proportional to $n$. The price is a preprocessing of 4-17 seconds, which adds 83-122 per cent of shortcut edges; the resulting upward graph is even smaller than the landmark tables of ALT. Stall-on-demand shortens the queries by a factor of 1.6-2.9.
+Table \ref{tab:p2p} summarises 1,000 random queries per network, Table \ref{tab:prep} the corresponding preprocessing effort, and Figure \ref{fig:p2p} the speed-ups graphically. On the road networks the results reproduce the hierarchy of techniques known from the literature \cite{bast2016}. Bidirectional search scans fewer vertices than the unidirectional search, but the gain in time is small (1.0-1.7 times). ALT with 16 landmarks reduces the search space by a factor of 14-18 and the query time by a factor of 16-20 on the distance metric after a preprocessing of less than two seconds. Contraction hierarchies answer a query in 3-14 microseconds after scanning only 131-284 vertices, which is 760 to 3,600 times faster than Dijkstra's algorithm on the distance metric and 1,700 to 10,000 times on the travel-time metric; the speed-up grows with the size of the network because the search space of CH stays almost constant while that of Dijkstra's algorithm is proportional to $n$. The price is a preprocessing of 4-17 seconds, which adds 83-122 per cent of shortcut edges; the resulting upward graph is even smaller than the landmark tables of ALT. Stall-on-demand shortens the queries by a factor of 1.8-3.0.
 
 \begin{table}[H]\centering\small
   \caption{Point-to-point queries: mean over 1,000 random pairs. Speed-up = mean time of Dijkstra's algorithm divided by mean time of the technique}\label{tab:p2p}
@@ -389,16 +399,16 @@ Table \ref{tab:p2p} summarises 1,000 random queries per network, Table \ref{tab:
   \toprule
   \textbf{Network} & \textbf{Dijkstra, ms} & \textbf{Bidir., speed-up} & \textbf{ALT-16, speed-up} & \textbf{CH, speed-up} & \textbf{CH, \textmu{}s} & \textbf{Scanned: Dijkstra} & \textbf{Scanned: ALT} & \textbf{Scanned: CH} \\
   \midrule
-  NY-d & 10.6 & 1.3 & 19.6 & 722 & 14.6 & 133,907 & 7,432 & 284 \\
-  BAY-d & 11.2 & 1.1 & 15.1 & 1,511 & 7.44 & 155,773 & 10,864 & 192 \\
-  COL-d & 16.3 & 1.2 & 17.9 & 1,396 & 11.7 & 214,496 & 15,531 & 237 \\
-  FLA-d & 41.3 & 1.0 & 16.7 & 3,332 & 12.4 & 526,785 & 37,025 & 253 \\
-  NY-t & 11.2 & 1.6 & 17.5 & 1,665 & 6.76 & 132,984 & 9,671 & 196 \\
-  BAY-t & 12.0 & 1.0 & 8.7 & 2,015 & 5.93 & 155,218 & 13,707 & 131 \\
-  COL-t & 17.3 & 1.2 & 14.0 & 4,451 & 3.89 & 216,513 & 20,074 & 135 \\
-  FLA-t & 47.6 & 1.0 & 13.7 & 10,201 & 4.67 & 528,144 & 47,515 & 150 \\
-  GRID-262k & 11.3 & 1.3 & 23 & 397 & 28.4 & 123,257 & 5,437 & 385 \\
-  RGG-256k & 23.0 & 1.1 & 21 & 206 & 111 & 129,279 & 4,881 & 777 \\
+  NY-d & 10.4 & 1.3 & 20 & 762 & 13.7 & 133,907 & 7,432 & 284 \\
+  BAY-d & 11.1 & 1.1 & 16.3 & 1,612 & 6.91 & 155,773 & 10,864 & 192 \\
+  COL-d & 16.1 & 1.2 & 17.8 & 1,436 & 11.2 & 214,496 & 15,531 & 237 \\
+  FLA-d & 41.2 & 1.0 & 16.9 & 3,573 & 11.5 & 526,785 & 37,025 & 253 \\
+  NY-t & 11.1 & 1.7 & 17.6 & 1,718 & 6.48 & 132,984 & 9,671 & 196 \\
+  BAY-t & 11.9 & 1.2 & 15.1 & 3,427 & 3.47 & 155,218 & 13,707 & 131 \\
+  COL-t & 17.3 & 1.3 & 14.3 & 4,470 & 3.87 & 216,513 & 20,074 & 135 \\
+  FLA-t & 47.3 & 1.1 & 13.8 & 10,430 & 4.53 & 528,144 & 47,515 & 150 \\
+  GRID-262k & 11.2 & 1.3 & 23 & 414 & 27.0 & 123,257 & 5,437 & 385 \\
+  RGG-256k & 22.2 & 1.2 & 21 & 204 & 109 & 129,279 & 4,881 & 777 \\
   BA-16k & 1.2 & 5.1 & 8.8 & 74 & 15.7 & 8,169 & 511 & 189 \\
   GNM-16k & 1.1 & 17.6 & 9.9 & -- & -- & 8,129 & 468 & -- \\
   BA-256k & 48.9 & 10.4 & 9.3 & -- & -- & 127,982 & 8,354 & -- \\
@@ -420,8 +430,8 @@ Table \ref{tab:p2p} summarises 1,000 random queries per network, Table \ref{tab:
   BAY-t & 0.50 & 20 & 4.1 & 89 & 7.0 \\
   COL-t & 0.69 & 27 & 4.5 & 87 & 9.1 \\
   FLA-t & 1.70 & 65 & 11.0 & 83 & 22.9 \\
-  GRID-262k & 0.44 & 16 & 19.6 & 115 & 9.6 \\
-  RGG-256k & 0.87 & 16 & 95.3 & 79 & 15.3 \\
+  GRID-262k & 0.44 & 16 & 19.3 & 115 & 9.6 \\
+  RGG-256k & 0.73 & 16 & 92.7 & 79 & 15.3 \\
   BA-16k & 0.03 & 1 & 231.2 & 136 & 1.2 \\
   GNM-16k & 0.04 & 1 & > 345 (stopped at 59\% of vertices) & 519 so far & -- \\
   BA-256k & 1.22 & 16 & > 123 (stopped at 1\% of vertices) & 1 so far & -- \\
@@ -433,11 +443,11 @@ Table \ref{tab:p2p} summarises 1,000 random queries per network, Table \ref{tab:
   \includegraphics[width=0.88\textwidth]{fig_p2p_speedup.pdf}
   \caption{Speed-up of point-to-point techniques over Dijkstra's algorithm (logarithmic scale; no CH marker where preprocessing did not finish)}\label{fig:p2p}
 \end{figure}
-The two metrics behave differently, as observed in \cite{geisberger2012,bast2016}: with travel times the hierarchy of the road network is more pronounced (fast roads are strongly preferred), so CH needs fewer shortcuts and its queries are faster than with distances (for example 5 against 12 microseconds on Florida), whereas the landmark bounds of ALT are tighter for the distance metric (speed-up 15-20 against 9-17).
+The two metrics behave differently, as observed in \cite{geisberger2012,bast2016}: with travel times the hierarchy of the road network is more pronounced (fast roads are strongly preferred), so CH needs fewer shortcuts and its queries are faster than with distances (for example 5 against 12 microseconds on Florida), whereas ALT performs similarly on both metrics (speed-up 16-20 with distances, 14-18 with travel times). Bidirectional search helps less than on the continental network of Table \ref{tab:survey}: on these smaller, elongated networks the two balls of a random long-distance query together cover most of the network before they meet.
 
-\emph{Other topologies.} On the grid and on the random geometric network, which are planar or nearly planar like road networks but have no fast ``highways'', CH still works but is less effective: the speed-up is 397 and 206 respectively, a query scans 385 and 777 vertices, and the preprocessing of the 262,144-vertex networks takes 20 and 95 seconds -- longer than for the Florida network with four times as many vertices. ALT gives speed-ups of 23 and 21. On the geometric network the classical A* search with the Euclidean bound reaches only 5.0: landmarks capture the detours that the straight-line bound cannot see.
+\emph{Other topologies.} On the grid and on the random geometric network, which are planar or nearly planar like road networks but have no fast ``highways'', CH still works but is less effective: the speed-up is 414 and 204 respectively, a query scans 385 and 777 vertices, and the preprocessing of the 262,144-vertex networks takes 19 and 93 seconds -- longer than for the Florida network with four times as many vertices. ALT gives speed-ups of 23 and 21. On the geometric network the classical A* search with the Euclidean bound reaches only 5.1: landmarks capture the detours that the straight-line bound cannot see.
 
-On the small-world topologies the hierarchical approach breaks down: on BA-16k (16,384 vertices) the preprocessing takes 231 seconds and creates 136 per cent additional edges, after which a query is 74 times faster than Dijkstra's algorithm; on GNM-16k (16,384 vertices) the preprocessing was stopped after 345 seconds, when 59 per cent of the vertices had been contracted and the number of shortcuts had reached 519 per cent of the number of links; on BA-256k it did not finish within the limit of 123 seconds (1 per cent of the vertices contracted, 1 per cent shortcuts so far); on GNM-256k it did not finish within the limit of 120 seconds (16 per cent of the vertices contracted, 26 per cent shortcuts so far). For comparison, the New York road network with 264,346 vertices is preprocessed in 11 seconds. The reason is structural. Contracting a vertex of degree $k$ can create up to $k(k-1)/2$ shortcuts; in a road network witnesses are almost always found and the remaining graph stays sparse, but in a random or scale-free graph the neighbours of a vertex have no short alternative connections, the remaining graph becomes dense, and both the number of shortcuts and the cost of the witness searches grow quickly. This is the experimental counterpart of the theory of highway dimension \cite{abraham2016} and agrees with the conclusion of \cite{sommer2014} that road-network techniques do not carry over to complex networks. On these networks plain bidirectional search is already very effective, because two small balls meet after exploring only a tiny part of the network: its speed-up is 10 on BA-256k and 73 on GNM-256k without any preprocessing, whereas ALT with 16 landmarks reaches only 9.3 and 8.6. Hypothesis H2 is therefore confirmed in both of its parts.
+On the networks of small diameter the hierarchical approach breaks down (time limit 300 seconds for the 16,384-vertex instances): on BA-16k (16,384 vertices) the preprocessing takes 231 seconds and creates 136 per cent additional edges, after which a query is 74 times faster than Dijkstra's algorithm; on GNM-16k (16,384 vertices) the preprocessing was stopped after 345 seconds, when 59 per cent of the vertices had been contracted and the number of shortcuts had reached 519 per cent of the number of links; on BA-256k the limit of 120 seconds was reached with 1 per cent of the vertices contracted; on GNM-256k the limit of 120 seconds was reached with 16 per cent of the vertices contracted. For comparison, the New York road network with 264,346 vertices is preprocessed in 11 seconds. Two effects are visible in the data. On the random graph the remaining graph becomes dense: contracting a vertex of degree $k$ can create up to $k(k-1)/2$ shortcuts, and where the neighbours of a vertex have no short alternative connections almost all of them are needed. On the scale-free graphs the hubs dominate: simulating the contraction of a vertex with thousands of neighbours requires a witness search per neighbour, and this implementation re-evaluates the priority of every neighbour after each contraction. A tuned implementation would postpone the hubs and would get further; the experiment therefore shows that the technique, as implemented here, is not robust outside road-like networks, in agreement with the theory of highway dimension \cite{abraham2016} and with \cite{sommer2014}, and not that it is impossible there. On these networks plain bidirectional search is already very effective, because two small balls meet after exploring only a tiny part of the network: its speed-up is 10 on BA-256k and 73 on GNM-256k without any preprocessing, and the unidirectional ALT variant with 16 landmarks reaches 9.3 and 8.6.
 
 \subsection{Local and long-range queries}
 Random pairs are long-range queries. Figure \ref{fig:rank} shows how the techniques behave when the target is close to the source, using the Dijkstra-rank methodology. For the nearest targets (rank $2^{6}$, i.e. the 64-th closest vertex) all techniques answer within about one microsecond on Florida: 1.20 for Dijkstra's algorithm, 0.50 for ALT and 0.60 for CH. The time of Dijkstra's algorithm then roughly doubles with every step of the rank, up to 82 ms at rank $2^{20}$, whereas the median time of CH grows only from 0.60 to 9.30 microseconds over the whole range; ALT lies in between and bidirectional search follows Dijkstra's algorithm at a small distance. Up to rank $2^{9}$ even the plain algorithm needs no more than 11.2 microseconds, so for strictly local queries preprocessing brings no practical benefit; at rank $2^{14}$ CH is already 232 times faster. For a network system this means that the choice of technique should take into account the typical distance of the queries: preprocessing pays off for queries that span a substantial part of the network.
@@ -447,81 +457,153 @@ Random pairs are long-range queries. Figure \ref{fig:rank} shows how the techniq
   \caption{Median query time as a function of the Dijkstra rank of the target (100 sources per network)}\label{fig:rank}
 \end{figure}
 \subsection{Number of landmarks}
-The only parameter of ALT is the number of landmarks $k$, which trades memory ($4kn$ bytes) and time per bound evaluation against the quality of the bound. Figure \ref{fig:landmarks} shows both effects. The search space shrinks steadily with $k$ on all four networks: on FLA-d a single landmark reduces it by a factor of 2.8, 16 landmarks by 14 and 64 landmarks by 28; on the scale-free network BA-256k the corresponding factors are 1.8, 13 and 45. The query time improves less than the search space, because every relaxation evaluates $k$ differences and reads $k$ table entries: on FLA-d the speed-up is 16 for $k = 16$, 22 for $k = 32$ and 22 for $k = 64$, so the last doubling of the memory (from 131 to 261 MB) brings no further gain, and on the geometric network the speed-up likewise saturates (34 for $k = 32$ and 34 for $k = 64$). On the scale-free network the gap between search space and time is largest (speed-up 13 for a search space reduced 45 times), because the scanned vertices include hubs with thousands of arcs, each of which costs a bound evaluation. Between 16 and 32 landmarks is therefore a reasonable choice in all cases examined.
+The only parameter of ALT is the number of landmarks $k$, which trades memory ($4kn$ bytes) and time per bound evaluation against the quality of the bound. Figure \ref{fig:landmarks} shows both effects. The search space shrinks steadily with $k$ on all four networks: on FLA-d a single landmark reduces it by a factor of 2.8, 16 landmarks by 14 and 64 landmarks by 28; on the scale-free network BA-256k the corresponding factors are 1.8, 13 and 45. The query time improves less than the search space, because every label improvement evaluates $k$ differences and reads $k$ table entries (the implementation uses all landmarks for every query, without the selection of active landmarks proposed in \cite{goldberg2005}): on FLA-d the speed-up is 16 for $k = 16$, 22 for $k = 32$ and 22 for $k = 64$, so the last doubling of the memory (from 131 to 261 MB) brings no further gain, and on the geometric network the speed-up likewise saturates (34 for $k = 32$ and 34 for $k = 64$). On the scale-free network the gap between search space and time is largest (speed-up 13 for a search space reduced 45 times), because the scanned vertices include hubs with thousands of arcs, each of which costs a bound evaluation. Between 16 and 32 landmarks is therefore a reasonable choice in the cases examined; with 200 query pairs the second digit of these speed-ups is not reliable.
 
 \begin{figure}[H]\centering
   \includegraphics[width=0.82\textwidth]{fig_alt_landmarks.pdf}
   \caption{ALT: reduction of the search space and of the query time relative to Dijkstra's algorithm as a function of the number of landmarks (200 random pairs)}\label{fig:landmarks}
 \end{figure}
 \section{Dynamic shortest path tree}\label{sec:res-dynamic}
-Table \ref{tab:dynamic} compares the incremental repair of Section \ref{sec:dynamic} with a full recomputation by Dijkstra's algorithm for the most demanding event, the failure of a link that belongs to the current shortest path tree, and Figure \ref{fig:dynamic} shows the distribution over the individual events. All 7,200 updates produced exactly the distances obtained by recomputation.
+The repair algorithm of Section \ref{sec:dynamic} was examined in two complementary ways: exactly, by computing the size of the discarded subtree for every link of the tree (Table \ref{tab:subtree}), and by timing 3,000 failures of random tree links per network (Table \ref{tab:dynamic}, Figure \ref{fig:dynamic}). All 2,160 repairs that were compared with a recomputation gave identical distances.
 
+\subsection{Exact size of the affected region}
 \begin{table}[H]\centering\small
-  \caption{Failure of a random tree link: incremental repair against full recomputation (150 events per network; last column: uniformly random links)}\label{tab:dynamic}
+  \caption{Number of labels discarded after the failure of a tree link: exact distribution over all tree links (10 roots per network; the mean equals the mean depth of the tree, Proposition 2.3)}\label{tab:subtree}
   \resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{\begin{tabular}{lccccccccc}
   \toprule
-  \textbf{Network} & \textbf{Full, ms} & \textbf{Repair mean, \textmu{}s} & \textbf{Repair median, \textmu{}s} & \textbf{Speed-up (means)} & \textbf{Affected vertices, mean} & \textbf{Affected, max} & \textbf{Max, \% of n} & \textbf{Recovery mean, \textmu{}s} & \textbf{Random link failures without effect, \%} \\
+  \textbf{Network} & \textbf{Vertices} & \textbf{Mean} & \textbf{Mean, range over roots} & \textbf{Mean, \% of n} & \textbf{Median} & \textbf{90th pct.} & \textbf{99th pct.} & \textbf{99.9th pct.} & \textbf{Maximum} \\
   \midrule
-  NY-d & 22.4 & 33.7 & 1.80 & 664 & 331 & 18,706 & 7.1 & 20.5 & 24 \\
-  BAY-d & 25.6 & 13.5 & 1.50 & 1,888 & 123 & 10,233 & 3.2 & 8.62 & 22 \\
-  COL-d & 35.4 & 24.2 & 1.80 & 1,463 & 251 & 13,381 & 3.1 & 16.1 & 17 \\
-  FLA-d & 85.4 & 28.7 & 1.50 & 2,977 & 220 & 16,549 & 1.5 & 14.6 & 21 \\
-  GRID-1M & 115 & 79.1 & 1.90 & 1,449 & 699 & 46,575 & 4.7 & 50.2 & 50 \\
-  GNM-1M & 732 & 15.2 & 4.35 & 48,088 & 6 & 96 & 0.0 & 6.29 & 72 \\
-  BA-1M & 509 & 5.40 & 3.00 & 94,204 & 3 & 53 & 0.0 & 3.56 & 81 \\
-  RGG-1M & 313 & 28.9 & 2.60 & 10,822 & 55 & 2,315 & 0.2 & 17.8 & 77 \\
+  NY-d & 264,346 & 427.6 & 283--562 & 0.1617 & 4 & 131 & 8,686 & 65,187 & 264,345 \\
+  BAY-d & 321,270 & 503.0 & 410--682 & 0.1566 & 3 & 99 & 6,756 & 73,218 & 321,269 \\
+  COL-d & 435,666 & 751.8 & 593--940 & 0.1726 & 4 & 161 & 14,300 & 125,175 & 435,665 \\
+  FLA-d & 1,070,376 & 978.5 & 759--1,217 & 0.0914 & 3 & 116 & 12,162 & 190,970 & 1,070,375 \\
+  GRID-1M & 1,000,000 & 683.1 & 554--851 & 0.0683 & 3 & 162 & 15,744 & 93,491 & 999,995 \\
+  GNM-1M & 999,670 & 13.2 & 12--14 & 0.0013 & 2 & 9 & 99 & 990 & 958,549 \\
+  BA-1M & 1,000,000 & 12.7 & 11--16 & 0.0013 & 1 & 6 & 56 & 593 & 999,191 \\
+  RGG-1M & 998,894 & 453.0 & 378--562 & 0.0454 & 2 & 106 & 10,710 & 59,734 & 697,583 \\
+  SKITTER & 1,694,616 & 14.9 & 11--17 & 0.0009 & 1 & 4 & 54 & 766 & 1,694,615 \\
+  CAIDA-AS & 26,475 & 7.8 & 6--10 & 0.0294 & 1 & 2 & 29 & 1,054 & 26,474 \\
+  \bottomrule
+  \end{tabular}}
+\end{table}
+Proposition 2.3 was confirmed numerically: for every root the mean subtree size and the mean depth of the tree, computed independently, coincide. The expected affected region is between 7.8 vertices (CAIDA-AS) and 978 vertices (FLA-d), which is never more than 0.17 per cent of the network. The depth that matters is the depth of the weighted shortest path tree, not the number of hops of the unweighted graph: on GNM-1M the tree has a mean depth of 13.2 links although no vertex is more than 11 hops away from the peripheral vertex of Table \ref{tab:graphs}. The distribution is extremely skewed. Half of all tree links have at most 4 vertices below them and nine in ten at most 162, but one link in a thousand carries 593 to 190,970 vertices, and on most networks some root has a link that carries the whole tree.
+
+\subsection{Measured repair times}
+\begin{table}[H]\centering\small
+  \caption{Failure of a random tree link, 3,000 events per network: repair against recomputation. Speed-up = median time of a recomputation with the same heap divided by the mean repair time, with 95\% bootstrap interval; last column: the same against the fastest static algorithm of Table 3.1}\label{tab:dynamic}
+  \resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{\begin{tabular}{lccccccccc}
+  \toprule
+  \textbf{Network} & \textbf{Recomp., ms} & \textbf{Fastest static, ms} & \textbf{Repair mean, \textmu{}s} & \textbf{Repair median, \textmu{}s} & \textbf{Repair max, ms} & \textbf{Discarded, sample mean} & \textbf{Discarded, exact mean} & \textbf{Speed-up (95\% CI)} & \textbf{Speed-up vs fastest static} \\
+  \midrule
+  NY-d & 31.4 & 12.9 & 27.0 & 1.40 & 5.6 & 228 & 428 & 1,200 (890--1,500) & 480 \\
+  BAY-d & 28.8 & 15.3 & 50.5 & 1.20 & 24.7 & 488 & 503 & 570 (390--910) & 300 \\
+  COL-d & 35.8 & 21.6 & 80.6 & 1.20 & 34.1 & 760 & 752 & 440 (300--730) & 270 \\
+  FLA-d & 90.6 & 56.9 & 97.7 & 1.40 & 71.1 & 829 & 978 & 930 (560--1,900) & 580 \\
+  GRID-1M & 131 & 40.3 & 94.7 & 1.80 & 39.2 & 687 & 683 & 1,400 (960--2,200) & 430 \\
+  GNM-1M & 679 & 212 & 8.91 & 2.00 & 2.5 & 9 & 13 & 76,000 (56,000--100,000) & 24,000 \\
+  BA-1M & 567 & 205 & 5.63 & 1.70 & 1.7 & 5 & 13 & 100,000 (78,000--130,000) & 36,000 \\
+  RGG-1M & 417 & 191 & 224 & 1.80 & 41.6 & 372 & 453 & 1,900 (1,400--2,600) & 850 \\
+  SKITTER & 986 & 334 & 14.7 & 1.80 & 16.3 & 15 & 15 & 67,000 (34,000--180,000) & 23,000 \\
   \bottomrule
   \end{tabular}}
 \end{table}
 \begin{figure}[H]\centering
   \includegraphics[width=1.00\textwidth]{fig_dynamic.pdf}
-  \caption{Failure of a tree link: cumulative distribution of the size of the repaired region and of the speed-up over recomputation}\label{fig:dynamic}
+  \caption{Failure of a tree link, 3,000 events per network: cumulative distribution of the size of the repaired region and of the speed-up over recomputation}\label{fig:dynamic}
 \end{figure}
-Over 150 failures of tree links per network the repair is on average 660 to 94,000 times faster than recomputation, and the median repair takes only 1.5-4.3 microseconds. The gain is explained by the size of the affected region $A$, whose mean lies between 3 and 699 vertices (at most 0.13 per cent of the network). The expected size of $A$ can be characterised exactly. The subtree below a tree edge $(p, v)$ consists of the vertices that have $v$ on their tree path, so the sum of the subtree sizes over all tree edges counts every vertex once for each edge of its path to the root; hence, for a uniformly random tree link, the expected size of $A$ equals the mean depth of the vertices of the tree in hops. This explains the difference between the network classes: the small-world networks are shallow, with a mean affected region of 6 vertices on GNM-1M and 3 on BA-1M and speed-ups of 48,000 to 94,000, whereas on the deep road, grid and geometric networks tens to hundreds of vertices are affected on average and the speed-ups are 660 to 11,000. The incremental algorithm is thus most effective exactly where static recomputation is most expensive.
+The mean repair is 440 to 100,000 times faster than a recomputation with the same priority queue: 440 to 1,900 times on the deep road, grid and geometric networks and 67,000 to 100,000 times on the networks of small depth, where on average only about a dozen labels are discarded. Measured against the fastest static algorithm for the respective network, which is the fair baseline for a router that could choose its SPF implementation freely, the factors are 270 to 36,000. The median repair takes 1.2-2.0 microseconds, close to the resolution of the clock. Because the mean is dominated by rare large subtrees, the confidence intervals are wide, and the sample mean of the discarded labels still deviates from the exact expectation by factors between 0.41 and 1.01. An earlier experiment with only 150 events per network (Appendix B) missed most of this tail and gave speed-ups that were several times too optimistic; statements about average repair cost therefore need either the exact distribution or thousands of events.
 
-The distribution of the cost is heavy-tailed, which has two consequences. First, sample means over 150 events are dominated by a few large subtrees and should be read as orders of magnitude rather than as precise values. Second, the worst case matters. Over all 7,200 updates of all types, the largest affected region was 156,916 vertices (16 per cent of GRID-1M), and the most expensive single repair took 80 ms on RGG-1M, against 311 ms for a recomputation. No repair was slower than the recomputation in these experiments; nevertheless, when a link next to the root fails, $A$ can comprise almost the whole network and the repair then costs as much as a recomputation plus the overhead of collecting the subtree. A practical implementation can bound this overhead by falling back to full recomputation when the collected subtree exceeds a fixed fraction of the network. The recovery of a link and a change of its cost are handled with similar efficiency (mean speed-up 560 to 84,000 for doubling the cost of a tree link). Finally, when the failed link is chosen uniformly among all links rather than among tree links, 17-81 per cent of the failures do not concern the tree at all and are processed in constant time. Hypothesis H3 is confirmed, with the qualification that the worst case remains as expensive as recomputation.
+The worst case is real, although it is rare. No repair among the 27,000 was slower than a recomputation, but the most expensive repair relative to its baseline occurred on COL-d: 306,895 labels, 70 per cent of the network, were discarded and the repair took 34 ms against 36 ms for a recomputation. Per discarded label the repair costs 1.0 to 1.9 times as much as a recomputation costs per vertex, so the repair stops paying off only when the subtree exceeds roughly 53-100 per cent of the network, which Table \ref{tab:subtree} shows to be possible for links next to the root; an implementation should count the subtree while collecting it and fall back to recomputation beyond such a threshold. A failed link that is not in the tree needs no work at all; for a uniformly random link this is the case with probability $1 - (n - 1)/(m/2)$, i.e. 16 to 85 per cent on the networks studied.
+
+Hypothesis H3 is confirmed for the average case, in the sense of a ratio of mean times, and with two qualifications. The worst case is as expensive as a recomputation. And the absolute gain depends on the size of the network: for the 4,096-vertex instances of Section \ref{sec:res-sssp}, which are closer to the size of a real routing area, a complete recomputation already takes only 0.2-0.4 ms, so incremental repair matters mainly for very large areas, for computations that are repeated for many roots (loop-free alternates, all-pairs tables in a controller) and inside optimisation loops over link weights.
+
+\section{Measured Internet topologies}\label{sec:res-real}
+The synthetic small-diameter networks were chosen as models of communication networks. To check that the conclusions drawn from them carry over, the experiments were repeated on two measured topologies of the Internet: SKITTER (1.69 million routers, 11.1 million links, maximum degree 35,455) and CAIDA-AS (26,475 autonomous systems). The topologies are real; the link costs are random, as for the synthetic networks.
+
+\begin{table}[H]\centering\small
+  \caption{Single-source shortest paths on SKITTER: median running time (10 sources)}\label{tab:real-sssp}
+  \resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{\begin{tabular}{lcc}
+  \toprule
+  \textbf{Algorithm} & \textbf{Time, ms} & \textbf{Relative to binary heap} \\
+  \midrule
+  Dijkstra, binary heap & 1,089 & 1.00 \\
+  Dijkstra, 4-ary heap & 907 & 0.83 \\
+  Dijkstra, 8-ary heap & 796 & 0.73 \\
+  Dijkstra, pairing heap & 1,858 & 1.71 \\
+  Dijkstra, lazy binary heap & 1,446 & 1.33 \\
+  Dijkstra, radix heap & 384 & 0.35 \\
+  Dial (buckets) & 334 & 0.31 \\
+  SPFA + SLF & 577 & 0.53 \\
+  SPFA (FIFO) & 910 & 0.84 \\
+  Bellman-Ford & 861 & 0.79 \\
+  \bottomrule
+  \end{tabular}}
+\end{table}
+Table \ref{tab:real-sssp} shows the pattern predicted by the random and scale-free models. The queue of Dijkstra's algorithm grows to 54 per cent of all vertices (GNM-1M: 62, BA-1M: 69). The integer queues are far ahead: the radix heap is 2.8 times and Dial's algorithm 3.3 times faster than the binary heap (GNM-1M: 2.8 and 3.2); the 8-ary heap gains 27 per cent and the pairing heap is 1.7 times slower. SPFA with the SLF rule (577 ms) again beats every comparison-based variant of Dijkstra's algorithm, and Bellman-Ford terminates after 18 rounds on average and needs 0.8 times the time of the binary heap.
+
+\begin{table}[H]\centering\small
+  \caption{Point-to-point queries on the measured topologies (CAIDA-AS: 1,000 random pairs, SKITTER: 200): mean time of Dijkstra's algorithm, speed-ups and mean numbers of scanned vertices}\label{tab:real-p2p}
+  \resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{\begin{tabular}{lcccccccc}
+  \toprule
+  \textbf{Network} & \textbf{Vertices} & \textbf{Dijkstra, ms} & \textbf{Scanned} & \textbf{Bidir., speed-up} & \textbf{Scanned} & \textbf{ALT-16, speed-up} & \textbf{Scanned} & \textbf{Contraction hierarchy} \\
+  \midrule
+  CAIDA-AS & 26,475 & 1.8 & 13,327 & 2.9 & 2,645 & 10.4 & 1,108 & limit of 300 s reached with 16\% of vertices contracted \\
+  SKITTER & 1,694,616 & 450 & 834,168 & 1.6 & 372,724 & 13.5 & 56,027 & limit of 60 s reached during the initial ordering \\
+  \bottomrule
+  \end{tabular}}
+\end{table}
+For point-to-point queries (Table \ref{tab:real-p2p}) the measured topologies agree with the small-diameter models in one respect and differ in another. The preprocessing of the contraction hierarchy does not finish within its time limit on either network, not even on the 26,475 vertices of CAIDA-AS. ALT with 16 landmarks gives speed-ups of 10 and 13. Bidirectional search, however, gains only a factor of 2.9 and 1.6, far less than on the random and scale-free models (73 and 10 on GNM-256k and BA-256k): in the measured topologies both searches soon reach hubs with thousands of links, after which each of them covers a large part of the network. On this point the models are too optimistic.
+
+The shortest path trees of both topologies are shallow: the expected number of labels discarded after the failure of a tree link is 14.9 on SKITTER and 7.8 on CAIDA-AS (Table \ref{tab:subtree}). Accordingly the mean repair on SKITTER takes 14.7 microseconds against 1.0 s for a recomputation (Table \ref{tab:dynamic}). For single-source computation and for the repair of the tree, the random and scale-free models are thus adequate stand-ins for the topology of the Internet; for bidirectional search they are not. Whether these observations remain true with realistic, engineered link costs was not examined.
 
 \section{Discussion and recommendations}\label{sec:discussion}
-The experiments allow the three hypotheses of the thesis to be assessed and translated into guidance for the design of a network system. Table \ref{tab:recommend} condenses the results.
+\subsection{The hypotheses}
+\emph{H1 (priority queues)} is confirmed only in part. The ranking of the queues does depend on the structure of the network, and on networks of small diameter the choice of the queue changes the running time 6.3-fold (GNM-1M), which is comparable to the 6.3-fold spread over all ten algorithms. On road networks, however, the queues differ at most 2.1-fold (FLA-d), far less than the algorithm families (207-fold), and the three fastest queues lie within the variation between sources. Three instances of every synthetic family (different seeds) were compared: the ratio between binary heap and radix heap varies between 1.5 and 1.6 on GRID; 2.4 and 3.0 on GNM; 2.5 and 3.9 on BA; 1.4 and 2.0 on RGG, so the qualitative ranking does not depend on the instance.
 
+\emph{H2 (preprocessing)} is supported. On road-like networks the speed-ups reach two to four orders of magnitude. On random, scale-free and measured Internet topologies the contraction hierarchy implemented here could not be built in reasonable time, in agreement with the theory of highway dimension \cite{abraham2016} and with earlier observations \cite{sommer2014}; since this implementation is not tuned, the result shows that the technique is not robust across network classes rather than that it is impossible there. ALT remains useful on all networks (speed-ups of about ten on the measured Internet topologies), whereas the benefit of bidirectional search varies from 1.6 to more than 70.
+
+\emph{H3 (incremental repair)} is confirmed for the average case and refuted for the worst case, as discussed in Section \ref{sec:res-dynamic}.
+
+\subsection{Recommendations}
 \begin{table}[H]\centering\small
   \caption{Recommended algorithms for typical situations in network systems}\label{tab:recommend}
   \resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{\begin{tabular}{lll}
   \toprule
   \textbf{Situation} & \textbf{Recommended technique} & \textbf{Evidence} \\
   \midrule
-  Full routing table of one router; link-state area of any size; integer costs & Dijkstra with a radix heap (or a plain binary heap when simplicity matters) & Table \ref{tab:sssp}: within 10\% of the best on roads, 2.5-3 times faster than binary heap on small-world networks \\
+  Routing table of one router, small area (thousands of vertices) & Dijkstra with a binary heap & Figure \ref{fig:scaling}: at 4,096 vertices no queue is faster; a run takes a fraction of a millisecond \\
+  Single-source computation on a large network with integer costs & Dijkstra with a radix heap & Tables \ref{tab:sssp}, \ref{tab:real-sssp}: within 10\% of the best on roads, about 3 times faster than a binary heap on networks of small diameter \\
   Small range of link costs (hop count, few cost classes) & Dial's bucket algorithm & Figure \ref{fig:weights}: fastest for small $C$, unusable for large $C$ \\
-  Small-diameter network without a priority queue (embedded devices, distributed execution) & SPFA with SLF / Bellman-Ford & Table \ref{tab:sssp}: competitive on GNM and BA, 3-200 times slower on deep networks \\
-  Many path requests between random pairs in a large, static, road-like or geographic network & Contraction hierarchies & Table \ref{tab:p2p}: hundreds to thousands of times faster than Dijkstra after seconds of preprocessing \\
-  Path requests in a network whose costs change often, or without hierarchy & ALT with 8-16 landmarks, or bidirectional search on small-world networks & Tables \ref{tab:p2p}, \ref{tab:prep}: preprocessing is $k$ Dijkstra runs; CH preprocessing is impractical on BA and GNM \\
-  Reaction to a link failure, recovery or cost change in a link-state router or SDN controller & Incremental repair of the tree with fall-back to recomputation & Table \ref{tab:dynamic}: mean speed-up of two to five orders of magnitude \\
+  Small-diameter network, no priority queue available or distributed execution & SPFA with SLF / Bellman-Ford & Tables \ref{tab:sssp}, \ref{tab:real-sssp}: competitive on GNM, BA and SKITTER, 3-200 times slower on deep networks \\
+  Many path requests between distant points of a large, static, road-like network & Contraction hierarchies & Table \ref{tab:p2p}: hundreds to thousands of times faster than Dijkstra after seconds of preprocessing \\
+  Path requests in a network without hierarchy & ALT with 16-32 landmarks; bidirectional search where memory is short & Tables \ref{tab:p2p}, \ref{tab:real-p2p}: about ten times faster on the measured Internet topologies after a few Dijkstra runs; contraction hierarchies impractical. Landmark bounds stay valid when costs increase, not when they decrease \\
+  A link fails, recovers or changes its cost; large network or many trees & Subtree repair with fall-back to recomputation & Tables \ref{tab:subtree}, \ref{tab:dynamic}: two to five orders of magnitude on average; worst case equal to recomputation \\
   \bottomrule
   \end{tabular}}
 \end{table}
-Three general lessons follow. First, \emph{the structure of the network matters more than its size}. The same program is three to four times slower per arc on a random graph than on a road network, the ranking of the priority queues is inverted between the two, label-correcting algorithms that are hopeless on road networks overtake Dijkstra's algorithm with a binary heap on small-world networks, and contraction hierarchies range from the best technique to an unusable one. A routing component should therefore be benchmarked on topologies that resemble the target network, not on whatever benchmark is customary. Second, \emph{memory behaviour dominates operation counts}: the slow-down of the binary heap with growing $n$ and the success of the sequentially accessed radix heap and buckets cannot be derived from the asymptotic bounds of Table \ref{tab:complexity}. This is consistent with the fate of the recent theoretical breakthroughs discussed in Section \ref{sec:recent}, whose constant factors are, for now, too large for practice. Third, \emph{in a changing network the cheapest computation is the one that is avoided}: because most link events affect a tiny part of the shortest path tree, an incremental algorithm of a few dozen lines achieves more than any improvement of the static algorithm could.
+Two general observations follow. First, the structure of the network was at least as important as its size in these experiments: at a fixed size of one million vertices the cost per arc of the same program differs by a factor of three to four between a road network and a random graph, the ranking of the priority queues is reversed, label-correcting algorithms that are hopeless on road networks overtake Dijkstra's algorithm with a binary heap, and contraction hierarchies change from the best technique to an unusable one. A routing component should therefore be benchmarked on topologies that resemble its target network. Second, the measured times are not explained by operation counts: the cost per arc of the binary heap grows twelve-fold with the size of a random graph, and the sequentially accessed radix heap and buckets win where the bounds of Table \ref{tab:complexity} predict no such difference. The most plausible cause is the memory hierarchy, as reported by \cite{larkin2014}, but cache misses were not measured here, so this remains an explanation and not a result. The same holds for the unexpectedly poor performance of the 4-ary and 8-ary heaps on road networks, which contradicts \cite{larkin2014} and may be a property of this implementation.
 
 \subsection{Limitations and threats to validity}
-The conclusions are subject to the following limitations. (i) All timings were obtained on a single laptop processor (runs pinned to one performance core); absolute times and, to a lesser extent, ratios may differ on other hardware. Operation counts and all computed distances are deterministic and machine-independent. (ii) Communication networks are represented by synthetic models; measured ISP and data-centre topologies, which are considerably smaller, were not used, and the weights of the synthetic networks are random rather than engineered. (iii) The implementations are careful but not tuned to the level of the best published codes; in particular the CH preprocessing is several times slower than the state of the art, which affects preprocessing times but not the qualitative conclusions. (iv) ALT and CH are implemented for undirected networks and report distances only. (v) The dynamic experiments consider single-link events; batches of simultaneous changes, which occur when a router or a shared-risk group fails, were not studied. (vi) Parallel algorithms and the new algorithm of Duan et al. were not implemented.
+(i) \emph{Measurement.} All timings come from one laptop processor under a desktop operating system, pinned to one core whose sibling thread was not isolated; repeated runs of the same experiment differed by up to about 30 per cent, and frequency scaling was not controlled. Medians, per-query minima and bootstrap intervals reduce but do not remove this noise, and differences of a few per cent between algorithms are not significant. Operation counts and all distances are deterministic. The timed region includes the initialisation of the queue, which differs between structures, and times of about a microsecond are close to the resolution of the clock. (ii) \emph{Instances.} Most results rest on one instance per synthetic family and ten sources; the measured Internet topologies carry random, not engineered, link costs; all sizes are far beyond those of a single routing area. (iii) \emph{Implementations.} The code is careful but not tuned to the level of the best published programs. The contraction hierarchy is several times slower to build than the state of the art, ALT is the plain unidirectional variant that evaluates all landmarks, and no external reference implementation was used for calibration. (iv) \emph{Model.} ALT, contraction hierarchies and the dynamic tree assume symmetric link costs, whereas routing protocols allow different costs per direction; the dynamic tree keeps a single parent per vertex, i.e. no equal-cost multipath; only single-link events were studied; contraction-hierarchy queries return distances, not paths. (v) \emph{Scope.} The repair algorithm was compared with recomputation only, not with the algorithms of Ramalingam and Reps or Narváez et al.; parallel algorithms and the algorithm of Duan et al. were not implemented; the share of the SPF computation in the total convergence time of a routing protocol \cite{francois2005} was not examined.
 
 \chapter*{Conclusion}\addcontentsline{toc}{chapter}{Conclusion}
-The thesis set out to develop a unified implementation of shortest path algorithms and to analyse which of them should be used in which network system. All objectives stated in the introduction were met.
+The thesis set out to develop a unified implementation of shortest path algorithms and to analyse which of them should be used in which network system. The objectives stated in the introduction were met.
 
-\emph{Review.} The literature on the shortest path problem was reviewed from the classical algorithms of the 1950s to the results of 2022-2026, including the first algorithm that beats Dijkstra's bound on sparse directed graphs, the proof of universal optimality of Dijkstra's algorithm, speed-up techniques for point-to-point queries, dynamic algorithms and the role of all of these in distance-vector, link-state and software-defined routing. The review identified three gaps: the lack of comparisons inside one code base, the concentration of speed-up techniques on road networks, and the scarcity of measurements that relate incremental computation to a well-implemented static algorithm.
+\emph{Review.} The literature was reviewed from the classical algorithms of the 1950s to the results of 2022-2026, including the first algorithm that beats Dijkstra's bound on sparse directed graphs, the proof of universal optimality of Dijkstra's algorithm, speed-up techniques for point-to-point queries, dynamic algorithms and the role of all of these in distance-vector, link-state and software-defined routing.
 
-\emph{Development.} A framework of about 1,600 lines of C++17 was developed that contains ten single-source algorithm variants, five point-to-point techniques including ALT and contraction hierarchies, and a dynamic shortest path tree, all on one graph representation and with common operation counters. An incremental algorithm for repairing the shortest path tree after a change of a link cost was formulated and proved correct (Theorem 2.1); its running time depends only on the size of the affected subtree. All implementations agree with each other on 20,900 randomised cross-checks and on every one of the measurements reported.
+\emph{Development.} A framework of about 1,800 lines of C++17 contains ten single-source algorithm variants, five point-to-point techniques including ALT and contraction hierarchies, and a dynamic shortest path tree, all on one graph representation and with common operation counters. For the subtree-repair scheme of incremental routing the thesis gives a complete proof of correctness for cost increases and decreases (Theorems 2.1 and 2.2) and shows that the expected size of the repaired region after the failure of a random tree link equals the mean depth of the tree (Proposition 2.3). All implementations agree with each other on 24,960 randomised cross-checks, including networks with zero-weight links, and on every measurement reported.
 
-\emph{Experiments.} The algorithms were evaluated on four road networks of the 9th DIMACS Implementation Challenge with up to 1.07 million vertices and on grid, random, scale-free and geometric topologies with up to 4.2 million vertices. The main findings are the following.
+\emph{Experiments.} The algorithms were evaluated on four road networks of the 9th DIMACS Implementation Challenge, on grid, random, scale-free and geometric models with up to 4.2 million vertices, and on two measured topologies of the Internet with up to 1.7 million routers. The main findings are the following.
 
 \begin{enumerate}
-  \item For the single-source problem the priority queue is decisive, but in a network-dependent way (hypothesis H1 confirmed). On road networks, where the queue holds fewer than a thousand vertices, the plain binary heap is as fast as any alternative and 4-ary, 8-ary and pairing heaps are slower. On small-world networks, where the queue holds more than half of the vertices, the radix heap is 2.8 times faster than the binary heap. The radix heap is the only queue that is close to the best on every network and for every weight range.
-  \item Label-correcting algorithms are competitive only on networks of small depth: SPFA with the SLF rule is faster than Dijkstra's algorithm with any comparison-based heap on random, scale-free and geometric networks but 3-13 times slower on road networks, and Bellman-Ford needs up to 1,724 rounds there.
-  \item Preprocessing-based point-to-point techniques are effective only where the network has the right structure (H2 confirmed). On road networks contraction hierarchies answer random queries 720 to 10,000 times faster than Dijkstra's algorithm and ALT 9-20 times; on random and scale-free networks the preprocessing of contraction hierarchies takes minutes already for 16,000 vertices and did not finish within the time limit for 262,144 vertices, while simple bidirectional search already gives large speed-ups.
-  \item After the failure of a link of the shortest path tree, the incremental repair is on average 660 to 94,000 times faster than recomputation, because only the subtree below the failed link, whose expected size equals the mean hop depth of the tree, has to be recomputed; the worst case, however, remains as expensive as a recomputation (H3 confirmed with this qualification).
+  \item No priority queue is best everywhere (H1 confirmed in part). On road networks, where the queue holds about a thousand vertices, no queue is measurably faster than the plain binary heap, and the choice of the queue matters far less than the choice of the algorithm. On networks of small diameter, where the queue holds more than half of the vertices, the radix heap is 2.8 times faster than the binary heap on the random model and 2.8 times on the measured Internet topology.
+  \item Label-correcting algorithms are competitive only on networks of small depth: SPFA with the SLF rule is faster than Dijkstra's algorithm with any comparison-based heap on the random, scale-free, geometric and measured Internet networks but 3-13 times slower on road networks, where Bellman-Ford needs on average 1,473 rounds on the Florida network.
+  \item Preprocessing pays off where the network has a hierarchy (H2 supported). On road networks contraction hierarchies answer random queries 760 to 10,000 times faster than Dijkstra's algorithm and ALT 14-20 times. On random, scale-free and measured Internet topologies the contraction hierarchy implemented here could not be built within its time limit; there ALT still gives a factor of about ten, whereas bidirectional search, very effective on the random model, gains less than a factor of three on the measured topologies.
+  \item After the failure of a tree link the expected number of labels to recompute is between 8 and 978, which is less than 0.2 per cent of every network studied. Over 3,000 failures per network the mean repair was 440 to 100,000 times faster than recomputation with the same queue and 270 to 36,000 times faster than the fastest static algorithm; the worst case remains as expensive as a recomputation (H3 confirmed for the average case only).
 \end{enumerate}
-\emph{Practical value.} The results were condensed into a decision table (Table \ref{tab:recommend}) that links typical situations in network systems -- computing a routing table, serving many path requests, reacting to link events -- to the appropriate technique. The framework, the experiment plan and the raw data are provided in full, so that the measurements can be repeated on other hardware and extended to other topologies.
+\emph{Practical value.} The results were condensed into a decision table (Table \ref{tab:recommend}). The framework, the experiment plan and the raw data are public, so that the measurements can be repeated on other hardware and extended to other topologies.
 
-\emph{Limitations and further work.} The study is limited to sequential algorithms, to a single machine, to undirected networks for the preprocessing-based techniques and to synthetic models of communication networks. The most valuable extensions would be: an evaluation on measured ISP and data-centre topologies with realistic link costs; batch updates of the shortest path tree for node and shared-risk-group failures and their integration with loop-free alternates; customizable contraction hierarchies, which separate metric from topology and would make hierarchical routing usable under changing link costs; a parallel implementation based on the stepping framework; and a careful implementation of the algorithm of Duan et al. in order to determine at which network size, if any, its asymptotic advantage becomes measurable.
+\emph{Limitations and further work.} The study is limited to sequential algorithms, one machine, symmetric link costs, single-link events and random link costs on the measured topologies; an internal review of a first version of this work also showed how easily a small sample hides the heavy tail of the repair cost, which is why that experiment was repeated on a twenty times larger sample and complemented by exact computation. The most valuable extensions are: engineered link costs and area-sized topologies; equal-cost multipath and batches of simultaneous failures; a comparison with the algorithms of Ramalingam and Reps and of Narváez et al.; customizable contraction hierarchies for changing costs; hardware-counter measurements to test the cache explanation; and an implementation of the algorithm of Duan et al. to find out at which size, if any, its asymptotic advantage becomes measurable.
 
 \chapter*{References}\addcontentsline{toc}{chapter}{References}
 \begin{thebibliography}{99}
@@ -609,8 +691,6 @@ The thesis set out to develop a unified implementation of shortest path algorith
 \end{thebibliography}
 \appendix
 \chapter{Structure of the software and reproduction of the results}\label{app:software}
-The software accompanying the thesis has the following structure.
-
 \begin{table}[H]\centering\small
   \caption{Files of the experimental framework}\label{tab:files}
   \resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{\begin{tabular}{ll}
@@ -622,162 +702,162 @@ The software accompanying the thesis has the following structure.
   src/sssp.hpp & Dijkstra (generic), Dial, Bellman-Ford, SPFA, SPFA with SLF \\
   src/p2p.hpp & Early-termination Dijkstra, bidirectional Dijkstra, A*, ALT, contraction hierarchies \\
   src/dynamic.hpp & Dynamic shortest path tree (Algorithm 2.3 and the cost-decrease case) \\
-  src/main.cpp & Driver spbench: commands test, info, sssp, queue, p2p, dyn \\
-  experiments/run\_all.py & Complete experiment plan; writes results/raw/*.csv \\
-  experiments/analyze.py & Tables, figures and summary.json from the raw records; consistency checks \\
+  src/main.cpp & Driver spbench: commands test, info, sssp, queue, subtree, p2p, dyn, dyn2 \\
+  experiments/run\_all.py & Complete experiment plan; writes results/raw/*.csv; stops if a run fails \\
+  experiments/analyze.py & Tables, figures, confidence intervals and summary.json from the raw records; consistency checks \\
   thesis/build.py & Generates the thesis text with all numbers inserted from summary.json \\
+  web/ & Interactive presentation of the work; its JavaScript port of the algorithms is cross-checked when the map data is built \\
   \bottomrule
   \end{tabular}}
 \end{table}
-To reproduce the results: compile with \texttt{g++ -std=c++17 -O3 -march=native -o bin/spbench src/main.cpp}; run \texttt{bin/spbench test}, which must report zero failures; run \texttt{python experiments/run\_all.py} (about one and a half hours on the machine described in Section \ref{sec:methodology}) and \texttt{python experiments/analyze.py}. The road networks are the files USA-road-d and USA-road-t for NY, BAY, COL and FLA of the 9th DIMACS Implementation Challenge \cite{demetrescu2009}; all other networks are generated by the program from fixed seeds.
+To reproduce the results: unpack the data with \texttt{python experiments/unpack\_data.py}; compile with \texttt{g++ -std=c++17 -O3 -march=native -o bin/spbench src/main.cpp}; run \texttt{bin/spbench test}, which must report zero failures; run \texttt{python experiments/run\_all.py} (about three hours on the machine described in Section \ref{sec:methodology}) and \texttt{python experiments/analyze.py}. The road networks are the files USA-road-d and USA-road-t for NY, BAY, COL and FLA of the 9th DIMACS Implementation Challenge \cite{demetrescu2009}; the Internet topologies are as-Skitter and as-caida20071105 of the Stanford Large Network Dataset Collection (snap.stanford.edu/data); all other networks are generated by the program from fixed seeds.
 
 \chapter{Additional tables of results}\label{app:tables}
 \begin{table}[H]\centering\small
-  \caption{Point-to-point queries: all techniques (1,000 random pairs per network)}\label{tab:p2p-full}
-  \resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{\begin{tabular}{lccccc}
+  \caption{Single-source shortest paths: minimum and maximum running time over the 10 sources, in milliseconds (medians in Tables 3.1 and 3.9)}\label{tab:sssp-range}
+  \resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{\begin{tabular}{lccccccccc}
   \toprule
-  \textbf{Network} & \textbf{Technique} & \textbf{Mean, \textmu{}s} & \textbf{Median, \textmu{}s} & \textbf{Scanned vertices} & \textbf{Speed-up} \\
+  \textbf{Algorithm} & \textbf{NY-d} & \textbf{BAY-d} & \textbf{COL-d} & \textbf{FLA-d} & \textbf{GRID-1M} & \textbf{GNM-1M} & \textbf{BA-1M} & \textbf{RGG-1M} & \textbf{SKITTER} \\
   \midrule
-  NY-d & Dijkstra & 10,569 & 10,672 & 133,907 & 1.0 \\
-  NY-d & Bidirectional & 8,007 & 7,709 & 91,725 & 1.3 \\
-  NY-d & ALT-16 & 541 & 364 & 7,432 & 19.6 \\
-  NY-d & CH, no stalling & 39.1 & 39.2 & 550 & 270 \\
-  NY-d & CH & 14.6 & 14.2 & 284 & 722 \\
-  BAY-d & Dijkstra & 11,243 & 11,072 & 155,773 & 1.0 \\
-  BAY-d & Bidirectional & 10,114 & 9,364 & 122,836 & 1.1 \\
-  BAY-d & ALT-16 & 742 & 454 & 10,864 & 15.1 \\
-  BAY-d & CH, no stalling & 16.0 & 15.5 & 323 & 704 \\
-  BAY-d & CH & 7.44 & 7.40 & 192 & 1,511 \\
-  COL-d & Dijkstra & 16,263 & 16,254 & 214,496 & 1.0 \\
-  COL-d & Bidirectional & 13,753 & 13,108 & 164,413 & 1.2 \\
-  COL-d & ALT-16 & 908 & 476 & 15,531 & 17.9 \\
-  COL-d & CH, no stalling & 29.6 & 31.5 & 440 & 549 \\
-  COL-d & CH & 11.7 & 11.5 & 237 & 1,396 \\
-  FLA-d & Dijkstra & 41,281 & 42,165 & 526,785 & 1.0 \\
-  FLA-d & Bidirectional & 42,623 & 41,351 & 466,915 & 1.0 \\
-  FLA-d & ALT-16 & 2,472 & 1,624 & 37,025 & 16.7 \\
-  FLA-d & CH, no stalling & 35.3 & 36.3 & 498 & 1,169 \\
-  FLA-d & CH & 12.4 & 12.3 & 253 & 3,332 \\
-  NY-t & Dijkstra & 11,247 & 11,073 & 132,984 & 1.0 \\
-  NY-t & Bidirectional & 6,844 & 6,455 & 75,895 & 1.6 \\
-  NY-t & ALT-16 & 643 & 485 & 9,671 & 17.5 \\
-  NY-t & CH, no stalling & 16.2 & 14.6 & 345 & 696 \\
-  NY-t & CH & 6.76 & 6.50 & 196 & 1,665 \\
-  BAY-t & Dijkstra & 11,954 & 11,520 & 155,218 & 1.0 \\
-  BAY-t & Bidirectional & 12,449 & 10,622 & 112,122 & 1.0 \\
-  BAY-t & ALT-16 & 1,375 & 881 & 13,707 & 8.7 \\
-  BAY-t & CH, no stalling & 9.70 & 8.80 & 204 & 1,232 \\
-  BAY-t & CH & 5.93 & 5.90 & 131 & 2,015 \\
-  COL-t & Dijkstra & 17,313 & 17,833 & 216,513 & 1.0 \\
-  COL-t & Bidirectional & 13,915 & 12,958 & 155,997 & 1.2 \\
-  COL-t & ALT-16 & 1,236 & 741 & 20,074 & 14.0 \\
-  COL-t & CH, no stalling & 7.04 & 6.50 & 208 & 2,458 \\
-  COL-t & CH & 3.89 & 3.80 & 135 & 4,451 \\
-  FLA-t & Dijkstra & 47,610 & 49,317 & 528,144 & 1.0 \\
-  FLA-t & Bidirectional & 46,096 & 44,165 & 438,477 & 1.0 \\
-  FLA-t & ALT-16 & 3,480 & 2,058 & 47,515 & 13.7 \\
-  FLA-t & CH, no stalling & 9.36 & 9.30 & 245 & 5,086 \\
-  FLA-t & CH & 4.67 & 4.70 & 150 & 10,201 \\
-  GRID-262k & Dijkstra & 11,305 & 10,716 & 123,257 & 1.0 \\
-  GRID-262k & Bidirectional & 8,599 & 7,612 & 82,611 & 1.3 \\
-  GRID-262k & ALT-16 & 501 & 332 & 5,437 & 23 \\
-  GRID-262k & CH, no stalling & 107 & 112 & 987 & 106 \\
-  GRID-262k & CH & 28.4 & 29.4 & 385 & 397 \\
-  RGG-256k & Dijkstra & 22,992 & 22,621 & 129,279 & 1.0 \\
-  RGG-256k & Bidirectional & 20,239 & 18,889 & 87,606 & 1.1 \\
-  RGG-256k & A* (Euclidean) & 4,575 & 3,265 & 18,953 & 5.0 \\
-  RGG-256k & ALT-16 & 1,111 & 572 & 4,881 & 21 \\
-  RGG-256k & CH, no stalling & 338 & 371 & 2,037 & 68 \\
-  RGG-256k & CH & 111 & 117 & 777 & 206 \\
-  BA-16k & Dijkstra & 1,167 & 1,224 & 8,169 & 1.0 \\
-  BA-16k & Bidirectional & 229 & 143 & 767 & 5.1 \\
-  BA-16k & ALT-16 & 133 & 90.2 & 511 & 8.8 \\
-  BA-16k & CH, no stalling & 19.9 & 13.9 & 214 & 59 \\
-  BA-16k & CH & 15.7 & 11.3 & 189 & 74 \\
-  GNM-16k & Dijkstra & 1,148 & 1,231 & 8,129 & 1.0 \\
-  GNM-16k & Bidirectional & 65.2 & 51.1 & 330 & 17.6 \\
-  GNM-16k & ALT-16 & 116 & 59.7 & 468 & 9.9 \\
-  BA-256k & Dijkstra & 48,855 & 49,669 & 127,982 & 1.0 \\
-  BA-256k & Bidirectional & 4,696 & 2,041 & 6,368 & 10.4 \\
-  BA-256k & ALT-16 & 5,246 & 3,331 & 8,354 & 9.3 \\
-  GNM-256k & Dijkstra & 40,210 & 42,184 & 131,938 & 1.0 \\
-  GNM-256k & Bidirectional & 554 & 420 & 1,361 & 73 \\
-  GNM-256k & ALT-16 & 4,689 & 2,471 & 7,458 & 8.6 \\
+  Dijkstra, binary heap & 13.5--16.2 & 15.6--18.0 & 22.6--25.1 & 57.6--62.5 & 74.0--89.9 & 641--738 & 577--746 & 353--398 & 958--1,297 \\
+  Dijkstra, 4-ary heap & 20.7--22.5 & 24.3--26.1 & 34.7--36.5 & 84.2--94.6 & 107--125 & 549--640 & 517--562 & 371--399 & 793--1,002 \\
+  Dijkstra, 8-ary heap & 19.8--21.2 & 22.8--25.3 & 32.4--34.9 & 79.6--93.2 & 93.7--113 & 526--576 & 509--595 & 358--383 & 769--840 \\
+  Dijkstra, pairing heap & 26.2--28.9 & 29.8--34.0 & 42.2--44.2 & 104--117 & 156--197 & 1,216--1,406 & 1,265--1,413 & 493--641 & 1,742--2,366 \\
+  Dijkstra, lazy binary heap & 12.2--14.2 & 14.7--16.8 & 22.1--24.0 & 53.4--59.5 & 64.1--81.7 & 691--765 & 660--747 & 225--262 & 1,340--1,720 \\
+  Dijkstra, radix heap & 13.4--14.5 & 14.9--16.6 & 21.0--22.0 & 54.6--63.2 & 47.9--55.7 & 220--257 & 206--233 & 224--249 & 369--461 \\
+  Dial (buckets) & 19.8--23.9 & 31.5--38.3 & 61.3--70.7 & 107--126 & 36.9--42.4 & 202--281 & 194--215 & 211--229 & 308--484 \\
+  SPFA + SLF & 37.8--76.0 & 79.2--173 & 110--247 & 699--1,088 & 121--182 & 376--433 & 362--461 & 173--244 & 479--802 \\
+  SPFA (FIFO) & 179--504 & 349--694 & 659--1,360 & 3,388--8,020 & 439--891 & 551--825 & 581--1,456 & 586--1,117 & 679--1,199 \\
+  Bellman-Ford & 493--1,079 & 780--2,067 & 1,744--2,709 & 7,356--14,524 & 2,982--10,709 & 627--1,328 & 440--654 & 9,464--32,541 & 646--987 \\
   \bottomrule
   \end{tabular}}
 \end{table}
 \begin{table}[H]\centering\small
-  \caption{Dynamic shortest path tree: all event types (150 events per type and network)}\label{tab:dynamic-full}
-  \resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{\begin{tabular}{lcccccccc}
+  \caption{Point-to-point queries: all techniques, with 95\% bootstrap confidence intervals of the speed-up (ratio of mean times, 2,000 resamples of the query pairs)}\label{tab:p2p-full}
+  \resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{\begin{tabular}{lcccccc}
   \toprule
-  \textbf{Network} & \textbf{Event} & \textbf{Repair mean, \textmu{}s} & \textbf{Repair median, \textmu{}s} & \textbf{Repair max, ms} & \textbf{Full, ms} & \textbf{Speed-up} & \textbf{Affected, mean} & \textbf{Affected, max} \\
+  \textbf{Network} & \textbf{Technique} & \textbf{Mean, \textmu{}s} & \textbf{Median, \textmu{}s} & \textbf{Scanned vertices} & \textbf{Speed-up} & \textbf{95\% interval} \\
   \midrule
-  NY-d & random link, failure & 23.3 & 1.50 & 1.6 & 22.6 & 970 & 231 & 15,994 \\
-  NY-d & random link, recovery & 14.4 & 1.20 & 1.0 & 22.2 & 1,546 & 227 & 15,994 \\
-  NY-d & tree link, failure & 33.7 & 1.80 & 2.0 & 22.4 & 664 & 331 & 18,706 \\
-  NY-d & tree link, recovery & 20.5 & 1.50 & 1.2 & 22.2 & 1,081 & 331 & 18,706 \\
-  NY-d & tree link, cost $\times$ 2 & 13.4 & 1.80 & 0.8 & 22.3 & 1,666 & 125 & 9,457 \\
-  NY-d & tree link, cost restored & 8.86 & 1.60 & 0.5 & 22.2 & 2,508 & 125 & 9,457 \\
-  BAY-d & random link, failure & 58.0 & 1.40 & 3.2 & 26.2 & 452 & 517 & 30,527 \\
-  BAY-d & random link, recovery & 33.5 & 1.50 & 1.9 & 25.4 & 759 & 516 & 30,527 \\
-  BAY-d & tree link, failure & 13.5 & 1.50 & 1.0 & 25.6 & 1,888 & 123 & 10,233 \\
-  BAY-d & tree link, recovery & 8.62 & 1.60 & 0.6 & 25.7 & 2,978 & 123 & 10,233 \\
-  BAY-d & tree link, cost $\times$ 2 & 12.0 & 1.60 & 0.6 & 25.6 & 2,133 & 105 & 6,378 \\
-  BAY-d & tree link, cost restored & 8.04 & 1.60 & 0.4 & 25.9 & 3,224 & 105 & 6,378 \\
-  COL-d & random link, failure & 21.3 & 1.60 & 1.2 & 36.1 & 1,694 & 181 & 9,159 \\
-  COL-d & random link, recovery & 12.5 & 1.50 & 0.6 & 35.0 & 2,807 & 181 & 9,159 \\
-  COL-d & tree link, failure & 24.2 & 1.80 & 1.3 & 35.4 & 1,463 & 251 & 13,381 \\
-  COL-d & tree link, recovery & 16.1 & 1.80 & 0.9 & 35.4 & 2,194 & 251 & 13,381 \\
-  COL-d & tree link, cost $\times$ 2 & 42.8 & 2.30 & 1.6 & 35.4 & 828 & 413 & 16,803 \\
-  COL-d & tree link, cost restored & 25.8 & 2.05 & 0.9 & 35.2 & 1,363 & 413 & 16,803 \\
-  FLA-d & random link, failure & 11.9 & 1.50 & 1.0 & 86.8 & 7,290 & 97 & 9,946 \\
-  FLA-d & random link, recovery & 7.81 & 1.60 & 0.6 & 85.0 & 10,884 & 97 & 9,946 \\
-  FLA-d & tree link, failure & 28.7 & 1.50 & 2.3 & 85.4 & 2,977 & 220 & 16,549 \\
-  FLA-d & tree link, recovery & 14.6 & 1.80 & 0.9 & 85.1 & 5,816 & 220 & 16,549 \\
-  FLA-d & tree link, cost $\times$ 2 & 77.2 & 1.80 & 9.2 & 85.5 & 1,108 & 760 & 93,756 \\
-  FLA-d & tree link, cost restored & 48.6 & 1.70 & 5.8 & 85.2 & 1,752 & 760 & 93,756 \\
-  GRID-1M & random link, failure & 51.3 & 1.20 & 5.3 & 116 & 2,264 & 419 & 45,028 \\
-  GRID-1M & random link, recovery & 29.4 & 1.20 & 3.0 & 115 & 3,923 & 418 & 45,026 \\
-  GRID-1M & tree link, failure & 79.1 & 1.90 & 4.9 & 115 & 1,449 & 699 & 46,575 \\
-  GRID-1M & tree link, recovery & 50.2 & 2.10 & 3.3 & 115 & 2,296 & 699 & 46,573 \\
-  GRID-1M & tree link, cost $\times$ 2 & 154 & 2.20 & 19.4 & 116 & 749 & 1,242 & 156,916 \\
-  GRID-1M & tree link, cost restored & 96.9 & 2.30 & 12.3 & 115 & 1,186 & 1,242 & 156,915 \\
-  GNM-1M & random link, failure & 12.6 & 1.40 & 0.8 & 740 & 58,505 & 2 & 95 \\
-  GNM-1M & random link, recovery & 3.89 & 0.90 & 0.1 & 729 & 187,406 & 2 & 95 \\
-  GNM-1M & tree link, failure & 15.2 & 4.35 & 0.3 & 732 & 48,088 & 6 & 96 \\
-  GNM-1M & tree link, recovery & 6.29 & 3.30 & 0.1 & 743 & 118,185 & 6 & 95 \\
-  GNM-1M & tree link, cost $\times$ 2 & 16.0 & 4.20 & 0.3 & 739 & 46,195 & 6 & 143 \\
-  GNM-1M & tree link, cost restored & 5.88 & 3.20 & 0.1 & 735 & 125,113 & 6 & 143 \\
-  BA-1M & random link, failure & 4.15 & 1.30 & 0.2 & 512 & 123,538 & 1 & 100 \\
-  BA-1M & random link, recovery & 1.68 & 0.90 & 0.0 & 510 & 303,003 & 1 & 100 \\
-  BA-1M & tree link, failure & 5.40 & 3.00 & 0.1 & 509 & 94,204 & 3 & 53 \\
-  BA-1M & tree link, recovery & 3.56 & 2.40 & 0.0 & 510 & 143,330 & 3 & 53 \\
-  BA-1M & tree link, cost $\times$ 2 & 6.06 & 3.05 & 0.1 & 507 & 83,682 & 3 & 61 \\
-  BA-1M & tree link, cost restored & 3.54 & 2.60 & 0.0 & 510 & 144,196 & 3 & 61 \\
-  RGG-1M & random link, failure & 549 & 1.10 & 80.2 & 311 & 566 & 1,039 & 152,803 \\
-  RGG-1M & random link, recovery & 265 & 0.90 & 38.6 & 311 & 1,176 & 1,039 & 152,803 \\
-  RGG-1M & tree link, failure & 28.9 & 2.60 & 1.1 & 313 & 10,822 & 55 & 2,315 \\
-  RGG-1M & tree link, recovery & 17.8 & 2.65 & 0.6 & 314 & 17,651 & 54 & 2,315 \\
-  RGG-1M & tree link, cost $\times$ 2 & 562 & 3.45 & 30.1 & 314 & 559 & 1,071 & 59,566 \\
-  RGG-1M & tree link, cost restored & 274 & 2.90 & 15.4 & 313 & 1,144 & 1,071 & 59,566 \\
+  NY-d & Dijkstra & 10,439 & 10,548 & 133,907 & 1.0 & -- \\
+  NY-d & Bidirectional & 7,929 & 7,699 & 91,725 & 1.3 & 1.3--1.3 \\
+  NY-d & ALT-16 & 518 & 350 & 7,432 & 20 & 19.2--21 \\
+  NY-d & CH, no stalling & 37.4 & 37.5 & 550 & 279 & -- \\
+  NY-d & CH & 13.7 & 13.5 & 284 & 762 & 736--790 \\
+  BAY-d & Dijkstra & 11,138 & 10,942 & 155,773 & 1.0 & -- \\
+  BAY-d & Bidirectional & 9,937 & 9,258 & 122,836 & 1.1 & 1.1--1.1 \\
+  BAY-d & ALT-16 & 682 & 439 & 10,864 & 16.3 & 15.5--17.3 \\
+  BAY-d & CH, no stalling & 14.8 & 14.3 & 323 & 752 & -- \\
+  BAY-d & CH & 6.91 & 6.90 & 192 & 1,612 & 1,554--1,667 \\
+  COL-d & Dijkstra & 16,054 & 16,174 & 214,496 & 1.0 & -- \\
+  COL-d & Bidirectional & 13,613 & 12,891 & 164,413 & 1.2 & 1.1--1.2 \\
+  COL-d & ALT-16 & 900 & 469 & 15,531 & 17.8 & 16.7--19.2 \\
+  COL-d & CH, no stalling & 29.1 & 30.6 & 440 & 553 & -- \\
+  COL-d & CH & 11.2 & 11.2 & 237 & 1,436 & 1,382--1,487 \\
+  FLA-d & Dijkstra & 41,205 & 42,031 & 526,785 & 1.0 & -- \\
+  FLA-d & Bidirectional & 42,585 & 41,351 & 466,915 & 1.0 & 0.9--1.0 \\
+  FLA-d & ALT-16 & 2,436 & 1,588 & 37,025 & 16.9 & 16.0--17.9 \\
+  FLA-d & CH, no stalling & 34.1 & 34.5 & 498 & 1,209 & -- \\
+  FLA-d & CH & 11.5 & 11.5 & 253 & 3,573 & 3,447--3,701 \\
+  NY-t & Dijkstra & 11,126 & 10,946 & 132,984 & 1.0 & -- \\
+  NY-t & Bidirectional & 6,723 & 6,345 & 75,895 & 1.7 & 1.6--1.7 \\
+  NY-t & ALT-16 & 632 & 473 & 9,671 & 17.6 & 16.8--18.4 \\
+  NY-t & CH, no stalling & 15.3 & 13.8 & 345 & 728 & -- \\
+  NY-t & CH & 6.48 & 6.30 & 196 & 1,718 & 1,655--1,783 \\
+  BAY-t & Dijkstra & 11,892 & 11,457 & 155,218 & 1.0 & -- \\
+  BAY-t & Bidirectional & 9,566 & 9,072 & 112,122 & 1.2 & 1.2--1.3 \\
+  BAY-t & ALT-16 & 790 & 571 & 13,707 & 15.1 & 14.3--15.8 \\
+  BAY-t & CH, no stalling & 6.34 & 5.80 & 204 & 1,875 & -- \\
+  BAY-t & CH & 3.47 & 3.40 & 131 & 3,427 & 3,314--3,544 \\
+  COL-t & Dijkstra & 17,303 & 17,802 & 216,513 & 1.0 & -- \\
+  COL-t & Bidirectional & 13,837 & 12,931 & 155,997 & 1.3 & 1.2--1.3 \\
+  COL-t & ALT-16 & 1,212 & 729 & 20,074 & 14.3 & 13.4--15.2 \\
+  COL-t & CH, no stalling & 7.00 & 6.50 & 208 & 2,472 & -- \\
+  COL-t & CH & 3.87 & 3.80 & 135 & 4,470 & 4,308--4,619 \\
+  FLA-t & Dijkstra & 47,266 & 48,652 & 528,144 & 1.0 & -- \\
+  FLA-t & Bidirectional & 44,676 & 42,694 & 438,477 & 1.1 & 1.0--1.1 \\
+  FLA-t & ALT-16 & 3,428 & 2,014 & 47,515 & 13.8 & 12.9--14.6 \\
+  FLA-t & CH, no stalling & 8.75 & 8.70 & 245 & 5,404 & -- \\
+  FLA-t & CH & 4.53 & 4.60 & 150 & 10,430 & 10,067--10,799 \\
+  GRID-262k & Dijkstra & 11,154 & 10,655 & 123,257 & 1.0 & -- \\
+  GRID-262k & Bidirectional & 8,464 & 7,535 & 82,611 & 1.3 & 1.3--1.3 \\
+  GRID-262k & ALT-16 & 483 & 325 & 5,437 & 23 & 22--24 \\
+  GRID-262k & CH, no stalling & 101 & 107 & 987 & 110 & -- \\
+  GRID-262k & CH & 27.0 & 27.8 & 385 & 414 & 401--426 \\
+  RGG-256k & Dijkstra & 22,163 & 22,087 & 129,279 & 1.0 & -- \\
+  RGG-256k & Bidirectional & 19,092 & 17,554 & 87,606 & 1.2 & 1.1--1.2 \\
+  RGG-256k & A* (Euclidean) & 4,309 & 3,053 & 18,953 & 5.1 & -- \\
+  RGG-256k & ALT-16 & 1,041 & 522 & 4,881 & 21 & 20.0--23 \\
+  RGG-256k & CH, no stalling & 330 & 364 & 2,037 & 67 & -- \\
+  RGG-256k & CH & 109 & 114 & 777 & 204 & 199--209 \\
+  BA-16k & Dijkstra & 1,167 & 1,224 & 8,169 & 1.0 & -- \\
+  BA-16k & Bidirectional & 229 & 143 & 767 & 5.1 & 4.8--5.4 \\
+  BA-16k & ALT-16 & 133 & 90.2 & 511 & 8.8 & 8.4--9.2 \\
+  BA-16k & CH, no stalling & 19.9 & 13.9 & 214 & 59 & -- \\
+  BA-16k & CH & 15.7 & 11.3 & 189 & 74 & 71--78 \\
+  GNM-16k & Dijkstra & 1,148 & 1,231 & 8,129 & 1.0 & -- \\
+  GNM-16k & Bidirectional & 65.2 & 51.1 & 330 & 17.6 & 16.6--18.7 \\
+  GNM-16k & ALT-16 & 116 & 59.7 & 468 & 9.9 & 9.3--10.6 \\
+  BA-256k & Dijkstra & 48,855 & 49,669 & 127,982 & 1.0 & -- \\
+  BA-256k & Bidirectional & 4,696 & 2,041 & 6,368 & 10.4 & 9.5--11.4 \\
+  BA-256k & ALT-16 & 5,246 & 3,331 & 8,354 & 9.3 & 8.8--9.8 \\
+  GNM-256k & Dijkstra & 40,210 & 42,184 & 131,938 & 1.0 & -- \\
+  GNM-256k & Bidirectional & 554 & 420 & 1,361 & 73 & 68--77 \\
+  GNM-256k & ALT-16 & 4,689 & 2,471 & 7,458 & 8.6 & 8.1--9.1 \\
+  CAIDA-AS & Dijkstra & 1,755 & 1,804 & 13,327 & 1.0 & -- \\
+  CAIDA-AS & Bidirectional & 599 & 459 & 2,645 & 2.9 & 2.8--3.1 \\
+  CAIDA-AS & ALT-16 & 169 & 131 & 1,108 & 10.4 & 9.9--10.9 \\
+  SKITTER & Dijkstra & 450,244 & 439,868 & 834,168 & 1.0 & -- \\
+  SKITTER & Bidirectional & 282,418 & 245,151 & 372,724 & 1.6 & 1.4--1.8 \\
+  SKITTER & ALT-16 & 33,415 & 22,095 & 56,027 & 13.5 & 11.9--15.3 \\
+  \bottomrule
+  \end{tabular}}
+\end{table}
+\begin{table}[H]\centering\small
+  \caption{Dynamic shortest path tree, small sample: three event types, 150 events each, every repair verified. The speed-ups of this sample are too optimistic because it contains few large subtrees (Section 3.3)}\label{tab:dynamic-small}
+  \resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{\begin{tabular}{lccccccc}
+  \toprule
+  \textbf{Network} & \textbf{Event} & \textbf{Repair mean, \textmu{}s} & \textbf{Repair median, \textmu{}s} & \textbf{Recomp., ms} & \textbf{Speed-up} & \textbf{Discarded, mean} & \textbf{Discarded, max} \\
+  \midrule
+  NY-d & random link, failure & 23.3 & 1.50 & 22.6 & 970 & 231 & 15,994 \\
+  NY-d & tree link, failure & 33.7 & 1.80 & 22.4 & 664 & 331 & 18,706 \\
+  NY-d & tree link, cost $\times$ 2 & 13.4 & 1.80 & 22.3 & 1,666 & 125 & 9,457 \\
+  BAY-d & random link, failure & 58.0 & 1.40 & 26.2 & 452 & 517 & 30,527 \\
+  BAY-d & tree link, failure & 13.5 & 1.50 & 25.6 & 1,888 & 123 & 10,233 \\
+  BAY-d & tree link, cost $\times$ 2 & 12.0 & 1.60 & 25.6 & 2,133 & 105 & 6,378 \\
+  COL-d & random link, failure & 21.3 & 1.60 & 36.1 & 1,694 & 181 & 9,159 \\
+  COL-d & tree link, failure & 24.2 & 1.80 & 35.4 & 1,463 & 251 & 13,381 \\
+  COL-d & tree link, cost $\times$ 2 & 42.8 & 2.30 & 35.4 & 828 & 413 & 16,803 \\
+  FLA-d & random link, failure & 11.9 & 1.50 & 86.8 & 7,290 & 97 & 9,946 \\
+  FLA-d & tree link, failure & 28.7 & 1.50 & 85.4 & 2,977 & 220 & 16,549 \\
+  FLA-d & tree link, cost $\times$ 2 & 77.2 & 1.80 & 85.5 & 1,108 & 760 & 93,756 \\
+  GRID-1M & random link, failure & 51.3 & 1.20 & 116 & 2,264 & 419 & 45,028 \\
+  GRID-1M & tree link, failure & 79.1 & 1.90 & 115 & 1,449 & 699 & 46,575 \\
+  GRID-1M & tree link, cost $\times$ 2 & 154 & 2.20 & 116 & 749 & 1,242 & 156,916 \\
+  GNM-1M & random link, failure & 12.6 & 1.40 & 740 & 58,505 & 2 & 95 \\
+  GNM-1M & tree link, failure & 15.2 & 4.35 & 732 & 48,088 & 6 & 96 \\
+  GNM-1M & tree link, cost $\times$ 2 & 16.0 & 4.20 & 739 & 46,195 & 6 & 143 \\
+  BA-1M & random link, failure & 4.15 & 1.30 & 512 & 123,538 & 1 & 100 \\
+  BA-1M & tree link, failure & 5.40 & 3.00 & 509 & 94,204 & 3 & 53 \\
+  BA-1M & tree link, cost $\times$ 2 & 6.06 & 3.05 & 507 & 83,682 & 3 & 61 \\
+  RGG-1M & random link, failure & 549 & 1.10 & 311 & 566 & 1,039 & 152,803 \\
+  RGG-1M & tree link, failure & 28.9 & 2.60 & 313 & 10,822 & 55 & 2,315 \\
+  RGG-1M & tree link, cost $\times$ 2 & 562 & 3.45 & 314 & 559 & 1,071 & 59,566 \\
   \bottomrule
   \end{tabular}}
 \end{table}
 \chapter{Contribution of the authors}\label{app:contribution}
-[To be completed by the authors. The guidelines require a contribution matrix for team work: the share of each student in every part of the work, in per cent, summing to 100 per part. The table below is a template; replace the placeholders with the real names and the real shares.]
-
 \begin{table}[H]\centering\small
-  \caption{Contribution matrix (template)}\label{tab:contrib}
+  \caption{Contribution matrix: share of each author in every part of the work, in per cent}\label{tab:contrib}
   \resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{\begin{tabular}{lccc}
   \toprule
-  \textbf{Part of the work} & \textbf{[Student 1]} & \textbf{[Student 2]} & \textbf{[Student 3]} \\
+  \textbf{Part of the work} & \textbf{Kairzhan} & \textbf{Abdurroshid} & \textbf{Alim} \\
   \midrule
-  Literature review (Chapter 1) & [ ]\% & [ ]\% & [ ]\% \\
-  Single-source algorithms and priority queues (Sections 2.2, 3.1) & [ ]\% & [ ]\% & [ ]\% \\
-  Point-to-point techniques: ALT, contraction hierarchies (Sections 2.3, 3.2) & [ ]\% & [ ]\% & [ ]\% \\
-  Dynamic shortest path tree and its proof (Sections 2.4, 3.3) & [ ]\% & [ ]\% & [ ]\% \\
-  Experimental framework, verification and analysis scripts & [ ]\% & [ ]\% & [ ]\% \\
-  Text of the thesis and presentation & [ ]\% & [ ]\% & [ ]\% \\
+  Literature review (Chapter 1) &  &  &  \\
+  Single-source algorithms and priority queues (Sections 2.2, 3.1) &  &  &  \\
+  Point-to-point techniques (Sections 2.3, 3.2) &  &  &  \\
+  Dynamic shortest path tree and its proofs (Sections 2.4, 3.3) &  &  &  \\
+  Experimental framework, verification, analysis &  &  &  \\
+  Text of the thesis, presentation, site &  &  &  \\
   \bottomrule
   \end{tabular}}
 \end{table}

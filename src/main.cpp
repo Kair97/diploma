@@ -2,10 +2,12 @@
 //   spbench test                                         correctness cross-checks on random instances
 //   spbench info <graph>                                 basic statistics
 //   spbench sssp <graph> <sources> <seed> [algo,algo..]  single-source running times
+//   spbench subtree <graph> <sources> <seed>             exact size distribution of the region affected by a tree-link failure
 //   spbench queue <graph> <sources> <seed>               peak queue size and decrease-key count of Dijkstra
 //   spbench p2p  <graph> <pairs> <seed> <landmarks> [rank|random] [CH time limit, s]
 //                                                        point-to-point queries (random pairs or Dijkstra rank)
-//   spbench dyn  <graph> <sources> <events> <seed>       dynamic SPT vs recomputation
+//   spbench dyn  <graph> <sources> <events> <seed>       dynamic SPT vs recomputation (three event types)
+//   spbench dyn2 <graph> <sources> <events> <seed>       many failures of random tree links per root
 // Output is CSV on stdout; the first column is the record type.
 #include <chrono>
 #include <functional>
@@ -51,8 +53,19 @@ static int run_tests() {
     std::vector<std::string> specs = {"gnm,300,900,100,1",   "gnm,2000,5000,1000,2", "grid,40,30,50,3", "ba,1500,3,20,4",
                                       "rgg,2000,8,5",        "gnm,500,4000,1,6",     "grid,1,200,9,7",  "ba,800,2,100000,8",
                                       "rgg,5000,6,9",        "gnm,3000,6000,65000,10"};
-    for (const std::string& spec : specs) {
-        Graph g = make_graph(spec);
+    std::vector<std::pair<std::string, Graph>> cases;
+    for (const std::string& sp : specs) cases.push_back({sp, make_graph(sp)});
+    for (uint64_t seed : {11, 12}) {  // the model allows zero-weight links: random graphs with weights 0..3
+        Graph base = gen_gnm(3000, 9000, 4, seed);
+        std::vector<Edge> e;
+        for (NodeId v = 0; v < base.n; ++v)
+            for (uint32_t i = base.first[v]; i < base.first[v + 1]; ++i)
+                if (v < base.arcs[i].to) e.push_back({v, base.arcs[i].to, base.arcs[i].w - 1});
+        Graph z = largest_component(Graph::from_undirected(base.n, e));
+        z.name = "zero-weight gnm";
+        cases.push_back({"zero-weight gnm, seed " + std::to_string(seed), z});
+    }
+    for (auto& [spec, g] : cases) {
         std::mt19937_64 rng(12345);
         // SSSP: everything against Bellman-Ford
         for (int rep = 0; rep < 3; ++rep) {
@@ -216,6 +229,42 @@ static void run_queue(const Graph& g, int sources, uint64_t seed) {
     }
 }
 
+// ------------------------------------------------------------------ subtree statistics
+// Exact distribution of the size of the region affected by the failure of a tree link: for every tree edge
+// (parent[v], v) this is the size of the subtree of v. Also reports the mean hop depth, which must be equal to
+// the mean subtree size (every vertex is counted once for each edge of its tree path).
+static void run_subtree(const Graph& g, int sources, uint64_t seed) {
+    std::mt19937_64 rng(seed);
+    for (int si = 0; si < sources; ++si) {
+        NodeId s = NodeId(rng() % g.n);
+        std::vector<Dist> dist(g.n, INF);
+        std::vector<NodeId> parent(g.n, NONE), order;
+        DaryHeap<4> heap(g.n);
+        dist[s] = 0;
+        heap.update(s, 0);
+        while (!heap.empty()) {
+            HeapItem top = heap.pop();
+            order.push_back(top.id);
+            for (uint32_t k = g.first[top.id]; k < g.first[top.id + 1]; ++k) {
+                const Arc& a = g.arcs[k];
+                if (top.key + a.w < dist[a.to]) dist[a.to] = top.key + a.w, parent[a.to] = top.id, heap.update(a.to, dist[a.to]);
+            }
+        }
+        std::vector<uint32_t> depth(g.n, 0), size(g.n, 1);
+        long double depth_sum = 0, size_sum = 0;
+        for (size_t i = 1; i < order.size(); ++i) depth[order[i]] = depth[parent[order[i]]] + 1, depth_sum += depth[order[i]];
+        for (size_t i = order.size() - 1; i > 0; --i) size[parent[order[i]]] += size[order[i]];
+        std::vector<uint32_t> sub;
+        sub.reserve(order.size());
+        for (size_t i = 1; i < order.size(); ++i) sub.push_back(size[order[i]]), size_sum += size[order[i]];
+        std::sort(sub.begin(), sub.end());
+        auto q = [&](double p) { return sub[std::min(sub.size() - 1, size_t(p * (sub.size() - 1) + 0.5))]; };
+        const double edges = double(sub.size());
+        std::printf("T,%s,%u,%zu,%.4f,%.4f,%u,%u,%u,%u,%u\n", g.name.c_str(), s, order.size(), double(depth_sum / edges), double(size_sum / edges),
+                    q(0.5), q(0.9), q(0.99), q(0.999), sub.back());
+    }
+}
+
 // ------------------------------------------------------------------ p2p
 static void run_p2p(const Graph& g, int count, uint64_t seed, uint32_t landmarks, bool by_rank, double ch_limit) {
     if (!g.is_symmetric()) throw std::runtime_error("p2p benchmark needs an undirected graph");
@@ -228,8 +277,8 @@ static void run_p2p(const Graph& g, int count, uint64_t seed, uint32_t landmarks
     if (ch.build(g, ch_limit))
         std::printf("P,%s,ch,%.4f,%zu,%llu\n", g.name.c_str(), ch.preprocessing_seconds, ch.bytes(), (unsigned long long)ch.shortcuts);
     else  // not finished: report the number of vertices contracted so far instead of the index size
-        std::printf("P,%s,ch_timeout,%.4f,%u,%llu\n", g.name.c_str(), ch.preprocessing_seconds, ch.contracted_before_abort,
-                    (unsigned long long)ch.shortcuts);
+        std::printf("P,%s,ch_timeout,%.4f,%u,%llu,%u\n", g.name.c_str(), ch.preprocessing_seconds, ch.contracted_before_abort,
+                    (unsigned long long)ch.shortcuts, ch.initial_priorities_done);
     std::fflush(stdout);
 
     struct Query {
@@ -341,6 +390,49 @@ static void run_dyn(const Graph& g, int sources, int events, uint64_t seed) {
     }
 }
 
+// ------------------------------------------------------------------ dyn2: many tree-link failures per root
+// For every root: the time of a full recomputation (5 runs), then `events` rounds of "close a uniformly random
+// tree link, repair, reopen it, repair". Every 25th round both repairs are verified against a recomputation.
+static void run_dyn2(const Graph& g, int sources, int events, uint64_t seed) {
+    std::mt19937_64 rng(seed);
+    for (int si = 0; si < sources; ++si) {
+        NodeId s = NodeId(rng() % g.n);
+        DynamicSPT dyn(g, s), ref(g, s);
+        for (int r = 0; r < 5; ++r) {
+            auto t0 = Clock::now();
+            ref.recompute();
+            std::printf("B,%s,%u,%.3f\n", g.name.c_str(), s, ms_since(t0) * 1000.0);
+        }
+        for (int ev = 0; ev < events; ++ev) {
+            uint32_t a = 0;
+            for (;;) {  // arc (v, parent[v]) of a random non-root vertex of the tree
+                NodeId v = NodeId(rng() % g.n);
+                if (v == s || dyn.parent[v] == NONE) continue;
+                bool found = false;
+                for (uint32_t i = dyn.g.first[v]; i < dyn.g.first[v + 1]; ++i)
+                    if (dyn.g.arcs[i].to == dyn.parent[v]) { a = i; found = true; break; }
+                if (found) break;
+            }
+            const Weight old = dyn.g.arcs[a].w;
+            const bool check = ev % 25 == 0;
+            bool ok = true;
+            auto t0 = Clock::now();
+            dyn.set_link_weight(a, DynamicSPT::DOWN);
+            double fail_us = ms_since(t0) * 1000.0;
+            uint64_t affected = dyn.last_affected;
+            if (check) { ref.g.arcs[a].w = DynamicSPT::DOWN; ref.g.arcs[ref.twin[a]].w = DynamicSPT::DOWN; ref.recompute(); ok = ok && dyn.dist == ref.dist; }
+            t0 = Clock::now();
+            dyn.set_link_weight(a, old);
+            double rec_us = ms_since(t0) * 1000.0;
+            uint64_t affected2 = dyn.last_affected;
+            if (check) { ref.g.arcs[a].w = old; ref.g.arcs[ref.twin[a]].w = old; ref.recompute(); ok = ok && dyn.dist == ref.dist; }
+            std::printf("E,%s,%u,%llu,%.3f,%llu,%.3f,%d,%d\n", g.name.c_str(), s, (unsigned long long)affected, fail_us,
+                        (unsigned long long)affected2, rec_us, int(check), int(ok));
+        }
+        std::fflush(stdout);
+    }
+}
+
 int main(int argc, char** argv) {
     try {
         std::string cmd = argc > 1 ? argv[1] : "";
@@ -357,10 +449,14 @@ int main(int argc, char** argv) {
             run_info(g);
         else if (cmd == "sssp")
             run_sssp(g, std::stoi(arg(3, "10")), std::stoull(arg(4, "1")), arg(5, ""));
+        else if (cmd == "subtree")
+            run_subtree(g, std::stoi(arg(3, "10")), std::stoull(arg(4, "1")));
         else if (cmd == "queue")
             run_queue(g, std::stoi(arg(3, "10")), std::stoull(arg(4, "1")));
         else if (cmd == "p2p")
             run_p2p(g, std::stoi(arg(3, "1000")), std::stoull(arg(4, "1")), uint32_t(std::stoul(arg(5, "16"))), arg(6, "") == "rank", std::stod(arg(7, "0")));
+        else if (cmd == "dyn2")
+            run_dyn2(g, std::stoi(arg(3, "3")), std::stoi(arg(4, "1000")), std::stoull(arg(5, "1")));
         else if (cmd == "dyn")
             run_dyn(g, std::stoi(arg(3, "5")), std::stoi(arg(4, "100")), std::stoull(arg(5, "1")));
         else

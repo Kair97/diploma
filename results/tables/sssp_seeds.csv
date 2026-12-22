@@ -1,0 +1,49 @@
+family,seed,algorithm,median_ms
+grid,1,"Dijkstra, binary heap",82.3
+grid,1,"Dijkstra, radix heap",52.6
+grid,1,Dial (buckets),40.3
+grid,1,SPFA + SLF,140.4
+grid,2,"Dijkstra, binary heap",84.3
+grid,2,"Dijkstra, radix heap",55.9
+grid,2,Dial (buckets),40.7
+grid,2,SPFA + SLF,144.6
+grid,3,"Dijkstra, binary heap",86.0
+grid,3,"Dijkstra, radix heap",57.7
+grid,3,Dial (buckets),42.6
+grid,3,SPFA + SLF,160.8
+gnm,1,"Dijkstra, binary heap",685.2
+gnm,1,"Dijkstra, radix heap",242.9
+gnm,1,Dial (buckets),211.6
+gnm,1,SPFA + SLF,400.9
+gnm,2,"Dijkstra, binary heap",760.8
+gnm,2,"Dijkstra, radix heap",318.8
+gnm,2,Dial (buckets),243.8
+gnm,2,SPFA + SLF,665.5
+gnm,3,"Dijkstra, binary heap",976.6
+gnm,3,"Dijkstra, radix heap",326.6
+gnm,3,Dial (buckets),350.1
+gnm,3,SPFA + SLF,580.3
+ba,1,"Dijkstra, binary heap",630.6
+ba,1,"Dijkstra, radix heap",215.7
+ba,1,Dial (buckets),204.6
+ba,1,SPFA + SLF,405.0
+ba,2,"Dijkstra, binary heap",734.7
+ba,2,"Dijkstra, radix heap",293.7
+ba,2,Dial (buckets),210.2
+ba,2,SPFA + SLF,517.0
+ba,3,"Dijkstra, binary heap",1520.9
+ba,3,"Dijkstra, radix heap",386.0
+ba,3,Dial (buckets),427.9
+ba,3,SPFA + SLF,721.2
+rgg,1,"Dijkstra, binary heap",369.9
+rgg,1,"Dijkstra, radix heap",235.3
+rgg,1,Dial (buckets),218.1
+rgg,1,SPFA + SLF,191.3
+rgg,2,"Dijkstra, binary heap",405.4
+rgg,2,"Dijkstra, radix heap",291.3
+rgg,2,Dial (buckets),236.6
+rgg,2,SPFA + SLF,239.8
+rgg,3,"Dijkstra, binary heap",532.9
+rgg,3,"Dijkstra, radix heap",261.0
+rgg,3,Dial (buckets),208.2
+rgg,3,SPFA + SLF,454.4

@@ -42,6 +42,8 @@ def short(g):
         base = os.path.basename(p[1]).replace("USA-road-", "").replace(".gr", "")
         metric, region = base.split(".")
         return f"{region}-{metric}"
+    if p[0] == "snap":
+        return "SKITTER" if "skitter" in p[1] else "CAIDA-AS"
     if p[0] == "grid":
         return f"GRID-{p[1]}x{p[2]}" if len(p) > 2 else "GRID"
     if p[0] == "gnm":
@@ -103,7 +105,7 @@ def main():
     # ------------------------------------------------------------ graphs
     info = {}
     body = []
-    for r in rows("info", "I") + rows("info_p2p", "I"):
+    for r in rows("info", "I") + rows("info_p2p", "I") + rows("info_real", "I"):
         g = r[1]
         info[g] = dict(n=int(r[2]), m=int(r[3]), avgdeg=float(r[4]), maxdeg=int(r[5]), minw=int(r[6]), maxw=int(r[7]),
                        ecc=int(r[8]), hops=int(r[9]))
@@ -115,7 +117,7 @@ def main():
     t = defaultdict(lambda: defaultdict(list))
     extra = defaultdict(lambda: defaultdict(list))
     bad = 0
-    for name in ("sssp_main", "sssp_slow"):
+    for name in ("sssp_main", "sssp_slow", "sssp_real"):
         for r in rows(name, "S"):
             t[r[1]][r[4]].append(float(r[6]))
             extra[r[1]][r[4]].append((int(r[7]), int(r[8]), int(r[9])))
@@ -138,6 +140,21 @@ def main():
                 line.append("")
         body.append(line)
     write_table("sssp_main", ["algorithm"] + [short(g) for g in graphs], body)
+    write_table("sssp_spread", ["graph", "algorithm", "runs", "min_ms", "median_ms", "max_ms"],
+                [[short(g), ALGO_LABEL[a], len(t[g][a]), f"{min(t[g][a]):.2f}", f"{st.median(t[g][a]):.2f}", f"{max(t[g][a]):.2f}"]
+                 for g in graphs for a in SSSP_ORDER if a in t[g]])
+    seeds = defaultdict(lambda: defaultdict(dict))
+    acc = defaultdict(list)
+    for name in ("sssp_main", "sssp_seeds"):
+        for r in rows(name, "S"):
+            p = r[1].split(":")
+            if p[0] in ("grid", "gnm", "ba", "rgg") and r[4] in ("dijkstra_binary", "dijkstra_radix", "dial", "spfa_slf"):
+                acc[(p[0], p[-1], r[4])].append(float(r[6]))
+    for (fam, seed, a), v in acc.items():
+        seeds[fam][seed][a] = st.median(v)
+    S["seeds"] = {fam: {seed: dict(d) for seed, d in sorted(fs.items())} for fam, fs in seeds.items()}
+    write_table("sssp_seeds", ["family", "seed", "algorithm", "median_ms"],
+                [[fam, seed, ALGO_LABEL[a], f"{v:.1f}"] for fam, fs in seeds.items() for seed, dd in sorted(fs.items()) for a, v in dd.items()])
 
     if graphs:
         # Figure: running time relative to the binary heap on four representative networks
@@ -163,7 +180,7 @@ def main():
 
     # ------------------------------------------------------------ queue statistics
     qs = defaultdict(lambda: dict(peak=[], dec=[]))
-    for r in rows("queue", "F"):
+    for r in rows("queue", "F") + rows("queue_real", "F"):
         qs[r[1]]["peak"].append(int(r[5]))
         qs[r[1]]["dec"].append(int(r[6]))
         qs[r[1]]["n"], qs[r[1]]["m"] = int(r[2]), int(r[3])
@@ -246,6 +263,8 @@ def main():
         pp = defaultdict(dict)
         nbad = 0
         for r in rows(name, "Q"):
+            if len(r) < 11:  # truncated last line of an interrupted run
+                continue
             qq[r[1]][r[2]]["us"].append(float(r[7]))
             qq[r[1]][r[2]]["settled"].append(int(r[8]))
             nbad += r[10] != "1"
@@ -255,14 +274,21 @@ def main():
 
     q, prep, bad = load_p2p("p2p_random")
     q2, prep2, bad2 = load_p2p("p2p_random_b")
-    bad += bad2
+    q3, prep3, bad3 = load_p2p("p2p_real")
+    for g in q3:
+        q[g], prep[g] = q3[g], prep3[g]
+    bad += bad2 + bad3
     repetitions = {}
     for g in q:
         repetitions[g] = 1
         if g in q2:
             repetitions[g] = 2
-            if st.mean(q2[g]["dijkstra"]["us"]) < st.mean(q[g]["dijkstra"]["us"]):
-                q[g], prep[g] = q2[g], prep2[g]
+            for a in q[g]:
+                if a in q2[g] and len(q2[g][a]["us"]) == len(q[g][a]["us"]):
+                    q[g][a]["us"] = [min(x, y) for x, y in zip(q[g][a]["us"], q2[g][a]["us"])]
+            for a in prep[g]:
+                if a in prep2[g]:
+                    prep[g][a]["seconds"] = min(prep[g][a]["seconds"], prep2[g][a]["seconds"])
     S["checks"]["p2p_random_mismatches"] = bad
     S["p2p"] = {}
     body = []
@@ -380,7 +406,7 @@ def main():
     # ------------------------------------------------------------ dynamic SPT
     dy = defaultdict(lambda: defaultdict(lambda: dict(inc=[], full=[], aff=[])))
     bad = 0
-    for r in rows("dynamic", "D"):
+    for r in rows("dynamic", "D") + rows("dynamic_real", "D"):
         d = dy[r[1]][r[3] + "/" + r[4]]
         d["inc"].append(float(r[5]))
         d["full"].append(float(r[6]))
@@ -426,7 +452,112 @@ def main():
         axes[1].set_title("Speed-up of the incremental repair")
         handles, labels = axes[0].get_legend_handles_labels()
         fig.legend(handles, labels, loc="upper center", ncol=8, bbox_to_anchor=(0.5, -0.03), fontsize=7.5, handlelength=1.4, columnspacing=1.0)
+        save(fig, "fig_dynamic_small_sample")
+
+    # ------------------------------------------------------------ dynamic SPT, large sample (3 roots x 1000 tree-link failures)
+    dl = defaultdict(lambda: dict(full=[], aff=[], fail=[], rec=[], checked=0, bad=0))
+    for r in rows("dynamic_large", "B"):
+        dl[r[1]]["full"].append(float(r[3]))
+    for r in rows("dynamic_large", "E"):
+        e = dl[r[1]]
+        e["aff"].append(int(r[3]))
+        e["fail"].append(float(r[4]))
+        e["rec"].append(float(r[6]))
+        e["checked"] += int(r[7])
+        e["bad"] += int(r[7]) and r[8] != "1"
+    S["dynamic_large"] = {}
+    S["checks"]["dynamic_large_mismatches"] = sum(e["bad"] for e in dl.values())
+    body = []
+    import numpy as _np
+    _rng = _np.random.default_rng(2026)
+    for g, e in dl.items():
+        n = info[g]["n"]
+        full = st.median(e["full"])
+        fail = _np.asarray(e["fail"])
+        boot = fail[_rng.integers(0, len(fail), size=(2000, len(fail)))].mean(axis=1)
+        best_static = min((v["ms"] for v in S["sssp"].get(short(g), {}).values()), default=None)
+        o = dict(events=len(fail), verified=e["checked"], full_median_us=full, fail_mean_us=float(fail.mean()), fail_median_us=float(_np.median(fail)),
+                 fail_p99_us=float(_np.percentile(fail, 99)), fail_max_us=float(fail.max()), rec_mean_us=st.mean(e["rec"]),
+                 aff_mean=st.mean(e["aff"]), aff_median=st.median(e["aff"]), aff_max=max(e["aff"]), aff_max_frac=max(e["aff"]) / n,
+                 speedup=full / float(fail.mean()), speedup_ci=[full / float(_np.percentile(boot, 97.5)), full / float(_np.percentile(boot, 2.5))],
+                 speedup_median=full / float(_np.median(fail)), share_slower=float((fail > full).mean()),
+                 best_static_ms=best_static, speedup_best_static=(best_static * 1000 / float(fail.mean())) if best_static else None,
+                 us_per_affected=float(fail.sum() / max(1, sum(e["aff"]))), us_per_vertex_full=full / n)
+        S["dynamic_large"][short(g)] = o
+        body.append([short(g), o["events"], f"{full / 1000:.1f}", f"{o['fail_mean_us']:.1f}", f"{o['fail_median_us']:.1f}", f"{o['fail_p99_us']:.0f}",
+                     f"{o['fail_max_us']:.0f}", f"{o['aff_mean']:.1f}", o["aff_max"], f"{o['speedup']:.0f}", f"{o['speedup_ci'][0]:.0f}",
+                     f"{o['speedup_ci'][1]:.0f}", f"{o['speedup_best_static']:.0f}" if best_static else "", f"{100 * o['share_slower']:.2f}"])
+    write_table("dynamic_large", ["graph", "events", "full_median_ms", "repair_mean_us", "repair_median_us", "repair_p99_us", "repair_max_us",
+                                  "affected_mean", "affected_max", "speedup (full median / repair mean)", "ci95_low", "ci95_high",
+                                  "speedup vs fastest static algorithm", "percent of repairs slower than full"], body)
+    if dl:
+        fig, axes = plt.subplots(1, 2, figsize=(8.6, 3.3))
+        for i, (g, e) in enumerate(dl.items()):
+            n = info[g]["n"]
+            a = sorted(max(x, 1) / n for x in e["aff"])
+            ys = [(k + 1) / len(a) for k in range(len(a))]
+            ls = "-" if i < 8 else "--"
+            axes[0].step(a, ys, where="post", color=COLORS[i % 8], label=short(g), linewidth=1.5, linestyle=ls)
+            full = st.median(e["full"])
+            sp = sorted(full / max(x, 0.05) for x in e["fail"])
+            axes[1].step(sp, [(k + 1) / len(sp) for k in range(len(sp))], where="post", color=COLORS[i % 8], label=short(g), linewidth=1.5, linestyle=ls)
+        axes[0].set_xscale("log")
+        axes[0].set_xlabel("affected vertices / n")
+        axes[0].set_ylabel("share of tree-link failures")
+        axes[0].set_title("Size of the repaired region")
+        axes[1].set_xscale("log")
+        axes[1].axvline(1, color=INK2, linewidth=0.8)
+        axes[1].set_xlabel("time of full Dijkstra / time of repair")
+        axes[1].set_title("Speed-up of the incremental repair")
+        handles, labels = axes[0].get_legend_handles_labels()
+        fig.legend(handles, labels, loc="upper center", ncol=5, bbox_to_anchor=(0.5, -0.03), fontsize=7.5, handlelength=1.6, columnspacing=1.0)
         save(fig, "fig_dynamic")
+
+    # ------------------------------------------------------------ exact size of the region affected by a tree-link failure
+    sub = defaultdict(list)
+    for r in rows("subtree", "T"):
+        sub[r[1]].append([float(x) for x in r[3:]])
+    S["subtree"] = {}
+    body = []
+    for g, rs in sub.items():
+        n = info[g]["n"]
+        cols = list(zip(*rs))
+        e = dict(roots=len(rs), mean_depth=st.mean(cols[1]), mean_subtree=st.mean(cols[2]), identity_gap=max(abs(a - b) for a, b in zip(cols[1], cols[2])),
+                 p50=st.median(cols[3]), p90=st.median(cols[4]), p99=st.median(cols[5]), p999=st.median(cols[6]), max=max(cols[7]),
+                 mean_frac=st.mean(cols[2]) / n, min_mean=min(cols[2]), max_mean=max(cols[2]))
+        S["subtree"][short(g)] = e
+        body.append([short(g), n, f"{e['mean_subtree']:.1f}", f"{e['min_mean']:.1f}", f"{e['max_mean']:.1f}", f"{e['p50']:.0f}", f"{e['p90']:.0f}",
+                     f"{e['p99']:.0f}", f"{e['p999']:.0f}", f"{e['max']:.0f}", f"{100 * e['mean_frac']:.4f}"])
+    write_table("subtree", ["graph", "n", "mean_affected (= mean hop depth)", "min over roots", "max over roots", "median", "p90", "p99", "p99.9",
+                            "max", "mean_percent_of_n"], body)
+    S["checks"]["subtree_identity_max_gap"] = max([e["identity_gap"] for e in S["subtree"].values()] or [0])
+
+    # ------------------------------------------------------------ bootstrap confidence intervals (95%, 2000 resamples, paired)
+    import numpy as np
+    rng = np.random.default_rng(12345)
+
+    def ratio_ci(num, den):
+        num, den = np.asarray(num, float), np.asarray(den, float)
+        idx = rng.integers(0, len(num), size=(2000, len(num)))
+        r = num[idx].mean(axis=1) / den[idx].mean(axis=1)
+        return [float(np.percentile(r, 2.5)), float(np.percentile(r, 97.5))]
+
+    S["ci"] = {"p2p": {}, "dynamic": {}}
+    body = []
+    for g in q:
+        S["ci"]["p2p"][short(g)] = {}
+        for a in ("bidirectional", "alt", "ch"):
+            if a in q[g]:
+                ci = ratio_ci(q[g]["dijkstra"]["us"], q[g][a]["us"])
+                S["ci"]["p2p"][short(g)][a] = ci
+                body.append(["p2p", short(g), a, f"{S['p2p'][short(g)]['algos'][a]['speedup']:.2f}", f"{ci[0]:.2f}", f"{ci[1]:.2f}"])
+    for g in dy:
+        S["ci"]["dynamic"][short(g)] = {}
+        for kind, d in dy[g].items():
+            ci = ratio_ci(d["full"], d["inc"])
+            S["ci"]["dynamic"][short(g)][kind] = ci
+            body.append(["dynamic", short(g), kind, f"{S['dynamic'][short(g)][kind]['speedup_of_means']:.1f}", f"{ci[0]:.1f}", f"{ci[1]:.1f}"])
+    write_table("confidence_intervals", ["experiment", "graph", "technique_or_event", "speedup", "ci95_low", "ci95_high"], body)
 
     with open(os.path.join(RES, "summary.json"), "w") as f:
         json.dump(S, f, indent=1)
