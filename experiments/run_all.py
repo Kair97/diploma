@@ -71,6 +71,8 @@ EXPERIMENTS = {
     "subtree": [["subtree", g, "10", "1"] for g in ROAD_D + SYN_1M + REAL],
     "queue": [["queue", g, "10", "1"] for g in ROAD_D + SYN_1M],
     "dynamic_large": [["dyn2", g, "3", "1000", "1"] for g in ROAD_D + SYN_1M + [REAL[0]]],
+    # second repetition with the same seeds; analyze.py takes the minimum per event
+    "dynamic_large_b": [["dyn2", g, "3", "1000", "1"] for g in ROAD_D + SYN_1M + [REAL[0]]],
     "dynamic": [["dyn", g, "3", "50", "1"] for g in ROAD_D + SYN_1M],
 }
 
