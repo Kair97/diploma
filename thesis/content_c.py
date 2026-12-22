@@ -71,8 +71,8 @@ def section_sssp(S):
         {pr[0]:.1f}-{pr[1]:.1f} times slower than the binary heap. Dial's algorithm, which is the fastest method on three of the four synthetic networks, is {dl[0]:.1f}-{dl[1]:.1f} times slower here: road weights reach
         {S['graphs']['FLA-d']['maxw']:,} and distances reach {S['graphs']['FLA-d']['ecc'] / 1e6:.0f} million units, so
         that the algorithm spends its time stepping over empty buckets. The explanation of the heap results is the
-        size of the queue: Section {{ref:sec:res-frontier}} shows that on road networks the queue never holds more
-        than about a thousand vertices and therefore always fits into the processor cache, so that the shallower tree of
+        size of the queue: Section {{ref:sec:res-frontier}} shows that on road networks the queue holds about
+        a thousand vertices at its peak (at most {max(S['queue'][g]['peak_max'] for g in ROADS):,} in these runs) and therefore always fits into the processor cache, so that the shallower tree of
         a $d$-ary heap brings no benefit while its additional comparisons cost time."""),
         P(f"""*Small-world networks (GNM, BA).* The picture is reversed. Dijkstra's algorithm with a binary heap needs
         {ms(t('GNM-1M', 'dijkstra_binary'))} ms on GNM-1M although the network has only three times as many arcs as

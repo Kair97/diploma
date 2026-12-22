@@ -456,15 +456,25 @@ def main():
 
     # ------------------------------------------------------------ dynamic SPT, large sample (3 roots x 1000 tree-link failures)
     dl = defaultdict(lambda: dict(full=[], aff=[], fail=[], rec=[], checked=0, bad=0))
-    for r in rows("dynamic_large", "B"):
-        dl[r[1]]["full"].append(float(r[3]))
-    for r in rows("dynamic_large", "E"):
+    # The experiment is run twice with the same seeds, so both files contain the same events in the same order;
+    # each time is the minimum over the repetitions, which removes interference from other processes.
+    rep_b = {tag: rows("dynamic_large_b", tag) for tag in "BE"}
+    for tag in "BE":
+        first = rows("dynamic_large", tag)
+        if rep_b[tag] and (len(rep_b[tag]) != len(first) or any(x[1:4] != y[1:4] for x, y in zip(first, rep_b[tag]) if tag == "E")):
+            raise SystemExit("dynamic_large repetitions do not contain the same events")
+    S["dynamic_large_repetitions"] = 2 if rep_b["E"] else 1
+    for i, r in enumerate(rows("dynamic_large", "B")):
+        other = float(rep_b["B"][i][3]) if rep_b["B"] else float("inf")
+        dl[r[1]]["full"].append(min(float(r[3]), other))
+    for i, r in enumerate(rows("dynamic_large", "E")):
+        o = rep_b["E"][i] if rep_b["E"] else None
         e = dl[r[1]]
         e["aff"].append(int(r[3]))
-        e["fail"].append(float(r[4]))
-        e["rec"].append(float(r[6]))
-        e["checked"] += int(r[7])
-        e["bad"] += int(r[7]) and r[8] != "1"
+        e["fail"].append(min(float(r[4]), float(o[4])) if o else float(r[4]))
+        e["rec"].append(min(float(r[6]), float(o[6])) if o else float(r[6]))
+        e["checked"] += int(r[7]) + (int(o[7]) if o else 0)
+        e["bad"] += (int(r[7]) and r[8] != "1") + (int(o[7]) and o[8] != "1" if o else 0)
     S["dynamic_large"] = {}
     S["checks"]["dynamic_large_mismatches"] = sum(e["bad"] for e in dl.values())
     body = []

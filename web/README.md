@@ -29,7 +29,7 @@ Edit `data/site.js` (students, supervisor, year). The file is three lines.
 | Start | The map is drawn, Dijkstra's algorithm spreads from AITU over Astana, streets are tinted by driving time, a route is driven to a clicked point | live |
 | 01 Race | Dijkstra, bidirectional, A*, ALT and a contraction hierarchy answering the same query side by side, on one timeline that can be paused and dragged | live |
 | 02 Queues | How relaxation works, step by step on eight crossings; size of the priority queue on a street network and on a small-world graph; measured running times per queue | live + thesis Table 3.1 |
-| 03 Failures | Close a street: the shortest path tree is repaired with the algorithm of thesis Section 2.4 | live + thesis Table 3.5 |
+| 03 Failures | Close a street: the shortest path tree is repaired with the algorithm of thesis Section 2.4 | live + thesis Tables 3.5 and 3.6 |
 | 04 Results | Speed-ups, scaling, dynamic repair, decision table | thesis Chapter 3 |
 | 05 Method | Verification, networks, machine, limits | thesis Section 2.5 |
 | 06 Sources | The 81 references with DOI links and a filter | thesis reference list |

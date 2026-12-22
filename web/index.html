@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shortest paths in network systems</title>
 <meta name="description" content="Diploma thesis, Astana IT University: development and analysis of algorithms for finding shortest paths in network systems. Live algorithms on the street network of Astana and the measured results.">
-<link rel="stylesheet" href="css/style.css?v=9">
+<link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
 <a class="skip" href="#race">Skip to the demonstrations</a>
@@ -270,7 +270,7 @@
           <li>Run Dijkstra's algorithm inside the subtree only.</li>
         </ol>
         <div class="stat"><strong id="fail-share">0</strong><span id="fail-share-cap">vertices repaired in this demo so far</span></div>
-        <div class="stat"><strong><span data-v="dynLo">440</span>&ndash;<span data-v="dynHi">100,000</span>&times;</strong><span>faster than recomputation on average (3,000 failures per network, nine networks with up to 1.7 million vertices). The worst case costs as much as a recomputation</span></div>
+        <div class="stat"><strong><span data-v="dynLo">470</span>&ndash;<span data-v="dynHi">110,000</span>&times;</strong><span>faster than recomputation on average (3,000 failures per network, nine networks with up to 1.7 million vertices). The worst case costs as much as a recomputation</span></div>
         <p class="theorem"><b>Theorem 2.1.</b> After the repair every vertex carries its exact distance under the new weights, and the parent pointers form a shortest path tree. The running time depends on the size of the subtree, not on the size of the network.</p>
       </div>
     </div>
@@ -310,9 +310,9 @@
 
     <div class="finding">
       <div>
-        <p class="big"><span data-v="dynHi">100,000</span>&times;</p>
+        <p class="big"><span data-v="dynHi">110,000</span>&times;</p>
         <h3>The cheapest computation is the one avoided</h3>
-        <p>After a tree link fails, the expected number of labels to recompute equals the mean depth of the tree: about a dozen on the Internet topology, a few hundred on a road network. The distribution has a heavy tail, so a first experiment with 150 failures overstated the gain; these figures come from 3,000 failures per network and an exact count over all tree links.</p>
+        <p>After a tree link fails, the expected number of labels to recompute equals the mean depth of the tree: about a dozen on the Internet topology, a few hundred on a road network. The distribution has a heavy tail, so a first experiment with 150 failures was unreliable; these figures come from 3,000 failures per network and an exact count over all tree links.</p>
       </div>
       <figure class="chart"><div id="chart-dyn"></div><figcaption>Mean speed-up of the repair over recomputation with the same queue, 3,000 failures of tree links per network, with 95% bootstrap intervals (black lines); logarithmic scale. Thesis, Table 3.6.</figcaption></figure>
     </div>
@@ -427,13 +427,13 @@
 <div class="tip" id="tip" role="status"></div>
 <p class="sr" id="sr-status" role="status" aria-live="polite"></p>
 
-<script src="data/site.js?v=9"></script>
-<script src="data/astana.js?v=9"></script>
-<script src="data/smallworld.js?v=9"></script>
-<script src="data/results.js?v=9"></script>
-<script src="data/refs.js?v=9"></script>
-<script src="js/engine.js?v=9"></script>
-<script src="js/map.js?v=9"></script>
-<script src="js/app.js?v=9"></script>
+<script src="data/site.js?v=10"></script>
+<script src="data/astana.js?v=10"></script>
+<script src="data/smallworld.js?v=10"></script>
+<script src="data/results.js?v=10"></script>
+<script src="data/refs.js?v=10"></script>
+<script src="js/engine.js?v=10"></script>
+<script src="js/map.js?v=10"></script>
+<script src="js/app.js?v=10"></script>
 </body>
 </html>
